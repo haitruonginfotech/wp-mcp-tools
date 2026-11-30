@@ -24,6 +24,7 @@ class WPMCP_Plugin {
 		'WPMCP_Diagnose',
 		'WPMCP_Elementor',
 		'WPMCP_Elementor_Edit',
+		'WPMCP_Beaver_Edit',
 		'WPMCP_Activity',
 		'WPMCP_Seo',
 		'WPMCP_Seo_Fields',

@@ -32,7 +32,8 @@ class WPMCP_Access {
 		'create-post', 'update-post', 'replace-in-post', 'duplicate-post', 'update-post-meta', 'set-post-terms', 'update-seo',
 		'restore-revision', 'update-fields', 'create-term', 'upload-media', 'create-upload-session', 'upload-media-chunk',
 		'elementor-add-element', 'elementor-update-element', 'elementor-move-element', 'elementor-remove-element',
-		'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page',
+		'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page', 'elementor-edit-post',
+		'beaver-edit-post',
 	);
 
 	/** Post statuses that are not public. */
@@ -166,9 +167,23 @@ class WPMCP_Access {
 	 * Unknown or non-post targets count as live ('publish'), so they are refused.
 	 */
 	private static function target_post( string $slug, array $input ): ?string {
-		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'update-post-meta', 'set-post-terms', 'update-seo', 'elementor-add-element', 'elementor-update-element', 'elementor-move-element', 'elementor-remove-element', 'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page' ), true ) ) {
+		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'update-post-meta', 'set-post-terms', 'update-seo', 'elementor-add-element', 'elementor-update-element', 'elementor-move-element', 'elementor-remove-element', 'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page', 'beaver-edit-post' ), true ) ) {
 			$post = get_post( absint( $input['id'] ?? 0 ) );
 			return $post ? $post->post_status : 'publish';
+		}
+		if ( 'elementor-edit-post' === $slug ) {
+			$ids = array( absint( $input['id'] ?? 0 ) );
+			foreach ( (array) ( $input['extra'] ?? array() ) as $x ) {
+				$ids[] = absint( is_array( $x ) ? ( $x['id'] ?? 0 ) : 0 );
+			}
+			foreach ( $ids as $one ) {
+				$p      = get_post( $one );
+				$status = $p ? $p->post_status : 'publish';
+				if ( ! in_array( $status, self::DRAFT_STATUSES, true ) ) {
+					return $status;
+				}
+			}
+			return 'draft';
 		}
 		if ( 'update-fields' === $slug ) {
 			$target = $input['target'] ?? '';

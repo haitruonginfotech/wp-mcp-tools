@@ -11,6 +11,19 @@ class WPMCP_Admin {
 
 	const SLUG = 'wp-mcp-tools';
 
+	/** Sections of the admin screen = submenu entries under "MCP Tools" (tab key => label). */
+	const TABS = array(
+		'connection' => 'Connection',
+		'tools'      => 'Tools',
+		'activity'   => 'Activity',
+		'security'   => 'Security',
+	);
+
+	/** Page slug of a section. Connection keeps the original slug, so old links and bookmarks still work. */
+	public static function page_slug( string $tab ): string {
+		return ( 'connection' === $tab || ! isset( self::TABS[ $tab ] ) ) ? self::SLUG : self::SLUG . '-' . $tab;
+	}
+
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'register' ) );
@@ -49,7 +62,8 @@ class WPMCP_Admin {
 	}
 
 	public static function assets( string $hook ): void {
-		if ( self::HOOK !== $hook ) {
+		// Top-level page and every submenu page (their hook suffixes all contain the slug).
+		if ( false === strpos( $hook, self::SLUG ) ) {
 			return;
 		}
 		wp_enqueue_style( 'wpmcp-admin', WPMCP_URL . 'assets/admin.css', array(), WPMCP_VERSION );
@@ -57,7 +71,7 @@ class WPMCP_Admin {
 	}
 
 	public static function url( string $tab = 'connection', array $args = array() ): string {
-		return add_query_arg( array_merge( array( 'page' => self::SLUG, 'tab' => $tab ), $args ), admin_url( 'admin.php' ) );
+		return add_query_arg( array_merge( array( 'page' => self::page_slug( $tab ) ), $args ), admin_url( 'admin.php' ) );
 	}
 
 	public static function action_links( array $links ): array {
@@ -67,6 +81,10 @@ class WPMCP_Admin {
 
 	public static function menu(): void {
 		add_menu_page( 'WP MCP Tools', 'MCP Tools', 'manage_options', self::SLUG, array( __CLASS__, 'render' ), self::menu_icon(), 81 );
+		// One submenu entry per section; the first one replaces the automatic duplicate of the top-level item.
+		foreach ( self::TABS as $tab => $label ) {
+			add_submenu_page( self::SLUG, 'WP MCP Tools: ' . $label, $label, 'manage_options', self::page_slug( $tab ), array( __CLASS__, 'render' ) );
+		}
 	}
 
 	public static function register(): void {
@@ -340,7 +358,17 @@ class WPMCP_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$tab     = isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'tools', 'security' ), true ) ? sanitize_key( $_GET['tab'] ) : 'connection'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$tab = 'connection';
+		$pg  = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		foreach ( array_keys( self::TABS ) as $key ) {
+			if ( self::page_slug( $key ) === $pg ) {
+				$tab = $key;
+			}
+		}
+		// Old links: ?page=wp-mcp-tools&tab=tools|security|activity.
+		if ( 'connection' === $tab && isset( $_GET['tab'] ) && isset( self::TABS[ sanitize_key( wp_unslash( $_GET['tab'] ) ) ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$tab = sanitize_key( wp_unslash( $_GET['tab'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
 		$mcp_on  = WPMCP_Settings::mcp_enabled();
 		$adapter = class_exists( '\WP\MCP\Core\McpAdapter' );
 		$ok      = $mcp_on && $adapter && function_exists( 'wp_register_ability' );
@@ -360,20 +388,33 @@ class WPMCP_Admin {
 				</div>
 				<div class="wpmcp-hero__side">
 					<span class="wpmcp-state is-<?php echo esc_attr( $state ); ?>"><i></i><?php echo esc_html( $label ); ?></span>
-					<?php if ( 'security' !== $tab ) : ?>
+					<?php if ( in_array( $tab, array( 'connection', 'tools' ), true ) ) : ?>
 						<button type="submit" form="wpmcp-settings" class="wpmcp-btn wpmcp-btn--primary">Save changes</button>
 					<?php endif; ?>
 				</div>
 			</header>
 
 			<nav class="wpmcp-tabs" aria-label="WP MCP Tools sections">
-				<a class="wpmcp-tab <?php echo 'connection' === $tab ? 'is-active' : ''; ?>" href="<?php echo esc_url( self::url( 'connection' ) ); ?>" <?php echo 'connection' === $tab ? 'aria-current="page"' : ''; ?>><span class="dashicons dashicons-admin-links" aria-hidden="true"></span>Connection</a>
-				<a class="wpmcp-tab <?php echo 'tools' === $tab ? 'is-active' : ''; ?>" href="<?php echo esc_url( self::url( 'tools' ) ); ?>" <?php echo 'tools' === $tab ? 'aria-current="page"' : ''; ?>><span class="dashicons dashicons-screenoptions" aria-hidden="true"></span>Tools <span class="wpmcp-count"><?php echo (int) $active; ?></span></a>
-				<a class="wpmcp-tab <?php echo 'security' === $tab ? 'is-active' : ''; ?>" href="<?php echo esc_url( self::url( 'security' ) ); ?>" <?php echo 'security' === $tab ? 'aria-current="page"' : ''; ?>><span class="dashicons dashicons-shield" aria-hidden="true"></span>Security</a>
+				<?php
+				$icons = array( 'connection' => 'dashicons-admin-links', 'tools' => 'dashicons-screenoptions', 'activity' => 'dashicons-backup', 'security' => 'dashicons-shield' );
+				foreach ( self::TABS as $key => $name ) :
+					?>
+				<a class="wpmcp-tab <?php echo $key === $tab ? 'is-active' : ''; ?>" href="<?php echo esc_url( self::url( $key ) ); ?>" <?php echo $key === $tab ? 'aria-current="page"' : ''; ?>><span class="dashicons <?php echo esc_attr( $icons[ $key ] ); ?>" aria-hidden="true"></span><?php echo esc_html( $name ); ?><?php if ( 'tools' === $key ) : ?> <span class="wpmcp-count"><?php echo (int) $active; ?></span><?php endif; ?></a>
+				<?php endforeach; ?>
 			</nav>
 
 			<?php self::notices(); ?>
-			<?php 'tools' === $tab ? self::render_tools() : ( 'security' === $tab ? WPMCP_Watch::render_tab() : self::render_connection() ); ?>
+			<?php
+			if ( 'tools' === $tab ) {
+				self::render_tools();
+			} elseif ( 'security' === $tab ) {
+				WPMCP_Watch::render_tab();
+			} elseif ( 'activity' === $tab ) {
+				self::render_activity();
+			} else {
+				self::render_connection();
+			}
+			?>
 		</div>
 		<?php
 	}
@@ -530,6 +571,8 @@ class WPMCP_Admin {
 					</div>
 				</div>
 
+				<details class="wpmcp-advanced">
+					<summary style="cursor:pointer;padding:14px 20px;font-weight:600">Advanced settings <span class="wpmcp-muted" style="font-weight:400">rate limit, server URL, meta keys, sign-in discovery, minimum capability</span></summary>
 				<div class="wpmcp-row">
 					<div class="wpmcp-row__text">
 						<h3><label for="wpmcp-rate-limit">Rate limit</label></h3>
@@ -586,6 +629,7 @@ class WPMCP_Admin {
 						</select>
 					</div>
 				</div>
+				</details>
 
 				<div class="wpmcp-row wpmcp-row--stack">
 					<div class="wpmcp-row__text">
@@ -678,9 +722,6 @@ class WPMCP_Admin {
 			</div>
 		</section>
 
-		<?php /* Optional add-on (v0.12.0): remove this line, class-activity.php and its register call. */ ?>
-		<?php WPMCP_Activity::render(); ?>
-
 		<?php /* Optional add-on (v0.10.0): remove this line, class-connection-check.php and its require to drop it. */ ?>
 		<?php WPMCP_Connection_Check::render(); ?>
 
@@ -702,6 +743,12 @@ class WPMCP_Admin {
 			</div>
 		</details>
 		<?php
+	}
+
+	/** Activity log and Undo, on its own screen (it used to sit at the bottom of the Connection screen). */
+	private static function render_activity(): void {
+		/* Optional add-on (v0.12.0): remove this method, class-activity.php and its register call. */
+		WPMCP_Activity::render();
 	}
 
 	/** Two-letter monogram for a client chip ("Claude Desktop" → "CD", "npx mcp-remote" → "NM"). */

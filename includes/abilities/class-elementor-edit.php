@@ -34,6 +34,7 @@ final class WPMCP_Elementor_Edit {
 		'elementor-replace-text',
 		'elementor-batch',
 		'elementor-build-page',
+		'elementor-edit-post',
 	);
 
 	public static function is_available(): bool {
@@ -225,6 +226,48 @@ final class WPMCP_Elementor_Edit {
 				'required'    => array( 'elements' ),
 				'capability'  => array( __CLASS__, 'can_build' ),
 				'callback'    => array( __CLASS__, 'build_page' ),
+			)
+		);
+
+		$ctx_ids = array( 'type' => 'array', 'description' => 'Other post IDs (max 5) to read in the same call, e.g. the Elementor loop / listing template used by this page.', 'items' => array( 'type' => 'integer' ) );
+		WPMCP_Registry::add(
+			self::GROUP,
+			'elementor-get-context',
+			array(
+				'label'       => 'Elementor: read a post in one call (post + ACF fields + element tree)',
+				'description' => 'ONE call instead of three: the post (title, status, type, URL), its SCF/ACF field values and the outline of its Elementor tree with the "hash" for safe writes. Optionally the outline of other posts too (extra_ids), such as the listing / loop template. Start here when a task touches a post\'s fields and its Elementor layout, then change both with elementor-edit-post.',
+				'properties'  => array(
+					'id'          => $id,
+					'extra_ids'   => $ctx_ids,
+					'depth'       => $h::s_int( 'Outline levels (1-20). Default 4.', array( 'minimum' => 1, 'maximum' => 20 ) ),
+					'fields'      => $h::s_bool( 'Include SCF/ACF field values. Default true.' ),
+					'field_names' => $h::s_list( 'Only these top-level field names. Default: all.' ),
+				),
+				'required'    => array( 'id' ),
+				'readonly'    => true,
+				'idempotent'  => true,
+				'capability'  => array( __CLASS__, 'can_edit' ),
+				'callback'    => array( __CLASS__, 'get_context' ),
+			)
+		);
+
+		WPMCP_Registry::add(
+			self::GROUP,
+			'elementor-edit-post',
+			array(
+				'label'       => 'Elementor: change fields and layout of a post in one call',
+				'description' => 'ONE call, ONE approval: write SCF/ACF fields of the post ("fields", same shape as update-fields) and run Elementor operations on its tree ("operations", same shape as elementor-batch) and, optionally, on other posts such as the listing template ("extra": [{"id":123,"operations":[..]}], max 5). Everything is checked first; if any operation is invalid nothing is saved. Elementor trees are saved before the fields. Undo in the Activity panel covers the main post\'s Elementor data only. Typical use: put the "external link" field into a card as a button that opens in a new tab: {"id":6387,"fields":{"external_link":"https://..."},"operations":[{"op":"add","parent_id":"abc1234","element":{"widget":"button","settings":{"text":"More details","link":{"url":"https://...","is_external":"on"}}}}]}.',
+				'properties'  => array(
+					'id'            => $id,
+					'fields'        => $h::s_obj( 'SCF/ACF values of this post: field name (or key) => value. Repeater / flexible values replace all rows.' ),
+					'operations'    => array( 'type' => 'array', 'description' => 'Elementor operations for this post (see elementor-batch; max 200).', 'items' => array( 'type' => 'object' ) ),
+					'extra'         => array( 'type' => 'array', 'description' => 'More Elementor trees to change in the same call: [{"id":post id,"operations":[..],"expected_hash":".."}], max 5.', 'items' => array( 'type' => 'object' ) ),
+					'expected_hash' => $hash,
+					'dry_run'       => $dry,
+				),
+				'required'    => array( 'id' ),
+				'capability'  => array( __CLASS__, 'can_edit' ),
+				'callback'    => array( __CLASS__, 'edit_post' ),
 			)
 		);
 	}
@@ -655,6 +698,197 @@ final class WPMCP_Elementor_Edit {
 		$out['hash']     = self::hash_now( $id );
 		$out['url']      = get_permalink( $id );
 		$out['edit_url'] = admin_url( 'post.php?post=' . $id . '&action=elementor' );
+		return $out;
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Combined tools: one call for post + fields + Elementor              */
+	/* ------------------------------------------------------------------ */
+
+	const MAX_EXTRA = 5;
+
+	private static function fields_ready(): bool {
+		return class_exists( 'WPMCP_Fields' ) && function_exists( 'acf_get_fields' );
+	}
+
+	/** Outline of one post for elementor-get-context. */
+	private static function context_of( int $id, int $depth ): array {
+		$data = self::load( $id );
+		if ( is_wp_error( $data ) ) {
+			return array( 'id' => $id, 'error' => $data->get_error_message() );
+		}
+		return array(
+			'id'       => $id,
+			'title'    => get_the_title( $id ),
+			'status'   => get_post_status( $id ),
+			'type'     => get_post_type( $id ),
+			'hash'     => $data['hash'],
+			'elements' => WPMCP_Elementor_Tree::size( $data['tree'] ),
+			'tree'     => WPMCP_Elementor_Tree::outline( $data['tree'], $depth, false ),
+		);
+	}
+
+	public static function get_context( array $input ) {
+		$id   = absint( $input['id'] ?? 0 );
+		$post = $id > 0 ? get_post( $id ) : null;
+		if ( ! $post || 'trash' === $post->post_status ) {
+			return WPMCP_Helpers::error( 'elementor_not_found', 'Post ' . $id . ' was not found.', 404 );
+		}
+		$depth = max( 1, min( 20, (int) WPMCP_Helpers::arg( $input, 'depth', 4 ) ) );
+		$out   = array(
+			'post'      => array(
+				'id'     => $id,
+				'title'  => $post->post_title,
+				'status' => $post->post_status,
+				'type'   => $post->post_type,
+				'url'    => get_permalink( $id ),
+			),
+			'elementor' => self::context_of( $id, $depth ),
+		);
+
+		if ( WPMCP_Helpers::arg( $input, 'fields', true ) ) {
+			if ( self::fields_ready() ) {
+				$names  = array_values( array_filter( array_map( 'strval', (array) WPMCP_Helpers::arg( $input, 'field_names', array() ) ) ) );
+				$fields = WPMCP_Fields::get_fields( array( 'target' => $id, 'names' => $names ) );
+				if ( is_wp_error( $fields ) ) {
+					$out['fields_error'] = $fields->get_error_message();
+				} else {
+					$out['fields'] = array( 'types' => $fields['types'], 'values' => $fields['values'] );
+				}
+			} else {
+				$out['fields_note'] = 'SCF/ACF is not active, so there are no field values.';
+			}
+		}
+
+		$extra = array();
+		foreach ( array_slice( array_unique( array_filter( array_map( 'absint', (array) WPMCP_Helpers::arg( $input, 'extra_ids', array() ) ) ) ), 0, self::MAX_EXTRA ) as $xid ) {
+			$extra[] = current_user_can( 'edit_post', $xid ) ? self::context_of( $xid, $depth ) : array( 'id' => $xid, 'error' => 'You may not edit this post.' );
+		}
+		if ( $extra ) {
+			$out['extra'] = $extra;
+		}
+		return $out;
+	}
+
+	/**
+	 * Load one tree, check its hash and apply operations to a copy (nothing is saved).
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function prepare( int $id, array $ops, string $expected ) {
+		if ( ! current_user_can( 'edit_post', $id ) ) {
+			return WPMCP_Helpers::error( 'elementor_forbidden', 'Post ' . $id . ': you may not edit it. Nothing was changed.', 403 );
+		}
+		$data = self::load( $id );
+		if ( is_wp_error( $data ) ) {
+			return $data;
+		}
+		if ( '' !== $expected && $expected !== $data['hash'] ) {
+			return WPMCP_Helpers::error( 'elementor_conflict', 'Post ' . $id . ' changed since you read it (hash differs), so nothing was changed. Read it again with elementor-get-context.', 409 );
+		}
+		if ( count( $ops ) > 200 ) {
+			return WPMCP_Helpers::error( 'elementor_too_many', 'At most 200 operations per post.' );
+		}
+		$work = $data['tree'];
+		try {
+			$results = WPMCP_Elementor_Tree::apply( $work, $ops );
+		} catch ( \InvalidArgumentException $e ) {
+			return WPMCP_Helpers::error( 'elementor_invalid', 'Post ' . $id . ': ' . $e->getMessage() . ' Nothing was changed.' );
+		}
+		return array( 'id' => $id, 'before' => $data['tree'], 'work' => $work, 'results' => $results );
+	}
+
+	public static function edit_post( array $input ) {
+		$id     = absint( $input['id'] ?? 0 );
+		$fields = isset( $input['fields'] ) && is_array( $input['fields'] ) ? $input['fields'] : array();
+		$ops    = isset( $input['operations'] ) && is_array( $input['operations'] ) ? array_values( $input['operations'] ) : array();
+		$extra  = isset( $input['extra'] ) && is_array( $input['extra'] ) ? array_values( $input['extra'] ) : array();
+		$dry    = ! empty( $input['dry_run'] );
+
+		if ( ! $fields && ! $ops && ! $extra ) {
+			return WPMCP_Helpers::error( 'elementor_nothing', 'Give "fields", "operations" and/or "extra".' );
+		}
+		if ( count( $extra ) > self::MAX_EXTRA ) {
+			return WPMCP_Helpers::error( 'elementor_too_many', 'At most ' . self::MAX_EXTRA . ' extra posts per call.' );
+		}
+		if ( $fields ) {
+			if ( ! self::fields_ready() ) {
+				return WPMCP_Helpers::error( 'elementor_no_fields', 'SCF/ACF is not active, so "fields" cannot be written.' );
+			}
+			if ( ! WPMCP_Fields::can_write_target( array( 'target' => $id ) ) ) {
+				return WPMCP_Helpers::error( 'elementor_forbidden', 'You may not change the fields of post ' . $id . '. Nothing was changed.', 403 );
+			}
+		}
+
+		// 1. Check everything, change nothing.
+		$jobs = array();
+		$seen = array( $id => true );
+		if ( $ops ) {
+			$job = self::prepare( $id, $ops, (string) ( $input['expected_hash'] ?? '' ) );
+			if ( is_wp_error( $job ) ) {
+				return $job;
+			}
+			$jobs[] = $job;
+		}
+		foreach ( $extra as $i => $x ) {
+			$xid  = absint( is_array( $x ) ? ( $x['id'] ?? 0 ) : 0 );
+			$xops = is_array( $x ) && isset( $x['operations'] ) && is_array( $x['operations'] ) ? array_values( $x['operations'] ) : array();
+			if ( ! $xid || ! $xops ) {
+				return WPMCP_Helpers::error( 'elementor_invalid', 'extra[' . $i . '] needs "id" and a non-empty "operations". Nothing was changed.' );
+			}
+			if ( isset( $seen[ $xid ] ) ) {
+				return WPMCP_Helpers::error( 'elementor_invalid', 'Post ' . $xid . ' appears twice (use one list of operations per post). Nothing was changed.' );
+			}
+			$seen[ $xid ] = true;
+			$job          = self::prepare( $xid, $xops, (string) ( $x['expected_hash'] ?? '' ) );
+			if ( is_wp_error( $job ) ) {
+				return $job;
+			}
+			$jobs[] = $job;
+		}
+
+		$out = array( 'id' => $id, 'dry_run' => $dry, 'saved' => false, 'elementor' => array() );
+
+		// 2. Save the trees (Elementor may still refuse one), then the fields.
+		foreach ( $jobs as $job ) {
+			$row = array(
+				'id'       => $job['id'],
+				'results'  => $job['results'],
+				'elements' => WPMCP_Elementor_Tree::size( $job['work'] ),
+				'saved'    => false,
+			);
+			if ( $dry ) {
+				$out['elementor'][] = $row;
+				continue;
+			}
+			if ( $job['work'] === $job['before'] ) {
+				$row['note'] = 'Nothing to change.';
+				$out['elementor'][] = $row;
+				continue;
+			}
+			$saved = self::save( $job['id'], $job['work'] );
+			if ( is_wp_error( $saved ) ) {
+				$out['elementor'][] = $row + array( 'error' => $saved->get_error_message() );
+				$out['error']       = 'Stopped at post ' . $job['id'] . ': ' . $saved->get_error_message() . ' Posts listed with saved=true were already saved; the fields were not written.';
+				return $out;
+			}
+			$row['saved']       = true;
+			$row['hash']        = self::hash_now( $job['id'] );
+			$out['saved']       = true;
+			$out['elementor'][] = $row;
+		}
+
+		if ( $fields && ! $dry ) {
+			$res = WPMCP_Fields::update_fields( array( 'target' => $id, 'fields' => $fields ) );
+			if ( is_wp_error( $res ) ) {
+				$out['fields_error'] = $res->get_error_message();
+			} else {
+				$out['fields'] = $res;
+				$out['saved']  = true;
+			}
+		} elseif ( $fields ) {
+			$out['fields_note'] = 'dry_run: the fields were not written.';
+		}
 		return $out;
 	}
 }

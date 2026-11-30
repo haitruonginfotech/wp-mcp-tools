@@ -40,12 +40,11 @@ final class WPMCP_Connection_Check {
 	public static function render(): void {
 		$result = self::requested() ? WPMCP_Diagnose::run( array() ) : null;
 		?>
-		<section class="wpmcp-panel" id="connection-check">
-			<div class="wpmcp-panel__head">
-				<h2>Connection check</h2>
-				<p>Cannot connect an AI client? Run this self-test. It checks permalinks, the MCP and OAuth endpoints, security plugins and Cloudflare, and names the plugin that rejects REST requests, if any. To do that it runs the hooks other plugins registered on the REST gates, as a logged-out visitor would.</p>
-			</div>
+		<?php /* Collapsed by default so the Connection screen stays short; it opens by itself right after a check was run. */ ?>
+		<details class="wpmcp-panel wpmcp-details" id="connection-check"<?php echo $result ? ' open' : ''; ?>>
+			<summary><span class="dashicons dashicons-sos" aria-hidden="true"></span>Can't connect? Run the connection check</summary>
 			<div class="wpmcp-panel__body">
+				<p>This self-test looks for the reason an AI client cannot connect: permalinks, the MCP and OAuth endpoints, security plugins and Cloudflare. It names the plugin that rejects the request, if there is one. To do that it runs the hooks other plugins registered on the REST gates, as a logged-out visitor would.</p>
 				<p><a class="wpmcp-btn wpmcp-btn--primary" href="<?php echo esc_url( self::url() ); ?>"><?php echo $result ? 'Run again' : 'Run connection check'; ?></a></p>
 				<?php if ( $result ) : ?>
 					<p class="wpmcp-check-summary"><strong><?php echo esc_html( $result['summary'] ); ?></strong>
@@ -71,7 +70,7 @@ final class WPMCP_Connection_Check {
 				<?php endif; ?>
 				<?php self::recent(); ?>
 			</div>
-		</section>
+		</details>
 		<?php
 	}
 

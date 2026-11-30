@@ -26,7 +26,13 @@ class WPMCP_Diagnose {
 		'really-simple-ssl'          => 'Really Simple SSL',
 		'shield-security'            => 'Shield Security',
 		'ninjafirewall'              => 'NinjaFirewall',
+		'security-ninja'             => 'Security Ninja',
 		'cloudflare'                 => 'Cloudflare plugin',
+	);
+
+	/** Plugin-specific advice appended to the security_plugins check (slug => text). */
+	const SECURITY_TIPS = array(
+		'security-ninja' => 'Security Ninja: its firewall (8G rules, "Block Suspicious Requests") logs every block under Events. Open the blocked request, read the rule name in Details, then switch off only that rule (filters query_string_items / request_uri_items, see wpsecurityninja.com/docs/filters-hooks/customizing-firewall-filter-rules/) or add the calling IP under Firewall > IP Management. With the Early Firewall on, save the Firewall settings afterwards so it rebuilds. Its malware scanner can also flag this plugin\'s files: whitelist them with the securityninja_whitelist filter.',
 	);
 
 	public static function register(): void {
@@ -156,14 +162,18 @@ class WPMCP_Diagnose {
 
 		$active   = (array) get_option( 'active_plugins', array() );
 		$security = array();
+		$tips     = array();
 		foreach ( $active as $file ) {
 			$slug = dirname( (string) $file );
 			if ( isset( self::SECURITY_PLUGINS[ $slug ] ) ) {
 				$security[] = self::SECURITY_PLUGINS[ $slug ];
+				if ( isset( self::SECURITY_TIPS[ $slug ] ) ) {
+					$tips[] = self::SECURITY_TIPS[ $slug ];
+				}
 			}
 		}
 		if ( $security ) {
-			$checks[] = self::check( 'security_plugins', 'info', 'Active: ' . implode( ', ', $security ) . '. They are the usual cause of 403 on /wp-json/wp-mcp-tools/, /wpmcp-oauth/ and /.well-known/.', 'Allowlist those three paths in each plugin (Wordfence: Firewall → Allowlisted URLs).' );
+			$checks[] = self::check( 'security_plugins', 'info', 'Active: ' . implode( ', ', $security ) . '. They are the usual cause of 403 on /wp-json/wp-mcp-tools/, /wpmcp-oauth/ and /.well-known/.', 'Allowlist those three paths in each plugin (Wordfence: Firewall → Allowlisted URLs).' . ( $tips ? ' ' . implode( ' ', $tips ) : '' ) );
 		}
 
 		$state    = WPMCP_Update_Log::auto_update_state();

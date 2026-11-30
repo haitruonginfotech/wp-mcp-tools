@@ -76,6 +76,9 @@ final class WPMCP_Undo {
 		if ( 'create-post' === $slug ) {
 			return array( 'type' => 'created' );
 		}
+		if ( class_exists( 'WPMCP_Beaver_Edit' ) && in_array( $slug, WPMCP_Beaver_Edit::WRITE_TOOLS, true ) && empty( $input['dry_run'] ) ) {
+			return WPMCP_Beaver_Edit::snapshot( absint( $input['id'] ?? 0 ) ); // Layout data is objects: stored serialized.
+		}
 		if ( class_exists( 'WPMCP_Elementor_Edit' ) && in_array( $slug, WPMCP_Elementor_Edit::WRITE_TOOLS, true ) && empty( $input['dry_run'] ) ) {
 			if ( 'elementor-build-page' === $slug && empty( $input['id'] ) ) {
 				return array( 'type' => 'created' );
@@ -121,7 +124,8 @@ final class WPMCP_Undo {
 			case 'postmeta':
 				$snap['after'] = array();
 				foreach ( $snap['old'] as $key => $o ) {
-					$snap['after'][ $key ] = get_post_meta( $snap['id'], $key, true );
+					$cur                   = get_post_meta( $snap['id'], $key, true );
+					$snap['after'][ $key ] = empty( $snap['ser'] ) ? $cur : serialize( $cur ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 				}
 				return $snap;
 			case 'trashed':
@@ -208,9 +212,13 @@ final class WPMCP_Undo {
 				return true;
 			case 'postmeta':
 				foreach ( $snap['after'] as $key => $val ) {
-					if ( get_post_meta( $snap['id'], $key, true ) !== $val ) {
+					$cur = get_post_meta( $snap['id'], $key, true );
+					if ( ( empty( $snap['ser'] ) ? $cur : serialize( $cur ) ) !== $val ) { // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 						return $changed;
 					}
+				}
+				if ( ! empty( $snap['ser'] ) && class_exists( 'WPMCP_Beaver_Edit' ) ) {
+					return WPMCP_Beaver_Edit::restore( $snap ); // Beaver Builder layouts hold objects.
 				}
 				foreach ( $snap['old'] as $key => $o ) {
 					if ( $o['absent'] ) {
@@ -263,7 +271,7 @@ final class WPMCP_Undo {
 			WPMCP_Activity::mark_undone( $row );
 			$msg = 'undone';
 		}
-		wp_safe_redirect( WPMCP_Admin::url( 'connection', array( 'wpmcp_msg' => $msg ) ) . '#activity' );
+		wp_safe_redirect( WPMCP_Admin::url( 'activity', array( 'wpmcp_msg' => $msg ) ) . '#activity' );
 		exit;
 	}
 }
