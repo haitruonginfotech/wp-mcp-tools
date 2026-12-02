@@ -33,6 +33,8 @@ class WPMCP_Settings {
 				// Page builders that need their plugin / theme active to show as available (v0.20.0, v0.30.0).
 				'beaver-edit'   => 1,
 				'flatsome-edit' => 1,
+				// LiteSpeed Cache settings and purge (v0.31.1): opt-in, changes how the whole site is served.
+				'litespeed'     => 0,
 				// Read-only audits (v0.15.0).
 				'seo'         => 1,
 				'security'    => 1,

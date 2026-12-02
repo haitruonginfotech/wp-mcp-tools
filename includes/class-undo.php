@@ -76,6 +76,9 @@ final class WPMCP_Undo {
 		if ( 'create-post' === $slug ) {
 			return array( 'type' => 'created' );
 		}
+		if ( 'litespeed-update-settings' === $slug && empty( $input['dry_run'] ) && class_exists( 'WPMCP_Litespeed' ) ) {
+			return WPMCP_Litespeed::snapshot( $input );
+		}
 		if ( class_exists( 'WPMCP_Beaver_Edit' ) && in_array( $slug, WPMCP_Beaver_Edit::WRITE_TOOLS, true ) && empty( $input['dry_run'] ) ) {
 			return WPMCP_Beaver_Edit::snapshot( absint( $input['id'] ?? 0 ) ); // Layout data is objects: stored serialized.
 		}
@@ -128,6 +131,8 @@ final class WPMCP_Undo {
 					$snap['after'][ $key ] = empty( $snap['ser'] ) ? $cur : serialize( $cur ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 				}
 				return $snap;
+			case 'litespeed':
+				return WPMCP_Litespeed::finish( $snap, $result );
 			case 'trashed':
 				return ! empty( $result['trashed'] ) ? $snap : null;
 			case 'created':
@@ -231,6 +236,8 @@ final class WPMCP_Undo {
 					WPMCP_Elementor_Edit::after_restore( (int) $snap['id'] ); // Rebuild Elementor's CSS for the restored page.
 				}
 				return true;
+			case 'litespeed':
+				return WPMCP_Litespeed::restore( $snap, $changed );
 			case 'created':
 				$post = get_post( $snap['id'] );
 				if ( ! $post ) {
