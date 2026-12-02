@@ -34,7 +34,7 @@ final class WPMCP_Undo {
 
 	/** Before a write: remember what will be overwritten. */
 	public static function capture( string $slug, array $input ): ?array {
-		if ( in_array( $slug, array( 'update-post', 'replace-in-post' ), true ) ) {
+		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'flatsome-edit-post' ), true ) ) {
 			$post = get_post( absint( $input['id'] ?? 0 ) );
 			if ( ! $post ) {
 				return null;
