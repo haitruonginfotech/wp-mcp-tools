@@ -30,6 +30,9 @@ class WPMCP_Settings {
 				'elementor'   => 1,
 				// Fast tree editing of Elementor pages, classic and atomic (v0.18.0).
 				'elementor-edit' => 1,
+				// Page builders that need their plugin / theme active to show as available (v0.20.0, v0.30.0).
+				'beaver-edit'   => 1,
+				'flatsome-edit' => 1,
 				// Read-only audits (v0.15.0).
 				'seo'         => 1,
 				'security'    => 1,
