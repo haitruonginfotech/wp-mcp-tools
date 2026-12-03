@@ -101,6 +101,7 @@
 .wpmcp-panel__head--row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .wpmcp-panel__body { padding: 18px 22px; }
 .wpmcp-panel__foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 14px 22px; background: var(--w-bg); border-top: 1px solid var(--w-line); }
+.wpmcp-panel__foot .wpmcp-btn--danger { margin-right: auto; }
 .wpmcp-dirty-msg { display: none; color: var(--w-warn); font-weight: 600; }
 .wpmcp.is-dirty .wpmcp-dirty-msg { display: inline; }
 

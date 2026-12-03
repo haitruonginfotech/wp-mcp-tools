@@ -32,6 +32,7 @@ class WPMCP_Plugin {
 		'WPMCP_Seo_Fields',
 		'WPMCP_Integrity',
 		'WPMCP_Watch',
+		'WPMCP_Login_Alerts',
 	);
 
 	public static function init(): void {
@@ -49,6 +50,7 @@ class WPMCP_Plugin {
 		WPMCP_Undo::init(); // Optional add-on (v0.13.0).
 		WPMCP_Unlock::init(); // Optional add-on (v0.14.0).
 		WPMCP_Watch::init(); // Optional add-on (v0.15.0).
+		WPMCP_Login_Alerts::init(); // Optional add-on.
 
 		foreach ( self::MODULES as $module ) {
 			$module::register();

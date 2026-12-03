@@ -210,9 +210,14 @@ final class WPMCP_Activity {
 		$rows = array_slice( self::rows(), 0, 30 );
 		?>
 		<section class="wpmcp-panel" id="activity">
-			<div class="wpmcp-panel__head">
-				<h2>Activity</h2>
-				<p>What AI connections changed on this site, newest first. Calls an access level refused are listed too. Content and input are not stored.</p>
+			<div class="wpmcp-panel__head wpmcp-panel__head--row">
+				<div>
+					<h2>Activity</h2>
+					<p>What AI connections changed on this site, newest first. Calls an access level refused are listed too. Content and input are not stored.</p>
+				</div>
+				<?php if ( $rows ) : ?>
+					<a class="wpmcp-btn wpmcp-btn--sm wpmcp-btn--danger" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wpmcp_clear_activity' ), 'wpmcp_clear_activity' ) ); ?>" data-wpmcp-confirm="Clear the whole activity list? The Undo option of every listed change goes with it. This cannot be undone.">Clear activity</a>
+				<?php endif; ?>
 			</div>
 			<div class="wpmcp-panel__body">
 				<?php if ( ! $rows ) : ?>

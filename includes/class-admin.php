@@ -31,6 +31,8 @@ class WPMCP_Admin {
 		add_action( 'admin_post_wpmcp_oauth_remove', array( __CLASS__, 'handle_remove' ) );
 		add_action( 'admin_post_wpmcp_client_access', array( __CLASS__, 'handle_access' ) );
 		add_action( 'admin_post_wpmcp_app_password', array( __CLASS__, 'handle_app_password' ) );
+		add_action( 'admin_post_wpmcp_reset_tools', array( __CLASS__, 'handle_reset_tools' ) );
+		add_action( 'admin_post_wpmcp_clear_activity', array( __CLASS__, 'handle_clear_activity' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( WPMCP_FILE ), array( __CLASS__, 'action_links' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'update_option_' . WPMCP_Settings::OPTION, array( __CLASS__, 'flag_saved' ) );
@@ -131,6 +133,29 @@ class WPMCP_Admin {
 			WPMCP_Access::set_level( 'oauth:' . $client, $level );
 		}
 		wp_safe_redirect( self::url( 'connection', array( 'wpmcp_msg' => 'access' ) ) . '#connected-apps' );
+		exit;
+	}
+
+	/** Tools tab: every group back to its default and no plugin left editable. Other settings stay as they are. */
+	public static function handle_reset_tools(): void {
+		self::guard( 'wpmcp_reset_tools' );
+		$all                     = WPMCP_Settings::all();
+		$def                     = WPMCP_Settings::defaults();
+		$all['groups']           = $def['groups'];
+		$all['editable_plugins'] = array();
+		update_option( WPMCP_Settings::OPTION, $all );
+		WPMCP_Activity::note( 'tools-reset', 'tool groups', get_current_user_id() );
+		wp_safe_redirect( self::url( 'tools', array( 'wpmcp_msg' => 'tools_reset' ) ) );
+		exit;
+	}
+
+	/** Activity tab: empty the log and the Undo snapshots that belong to it. */
+	public static function handle_clear_activity(): void {
+		self::guard( 'wpmcp_clear_activity' );
+		delete_option( WPMCP_Activity::OPTION );
+		delete_option( WPMCP_Undo::OPTION );
+		WPMCP_Activity::note( 'activity-cleared', 'log', get_current_user_id() );
+		wp_safe_redirect( self::url( 'activity', array( 'wpmcp_msg' => 'activity_cleared' ) ) . '#activity' );
 		exit;
 	}
 
@@ -409,6 +434,7 @@ class WPMCP_Admin {
 				self::render_tools();
 			} elseif ( 'security' === $tab ) {
 				WPMCP_Watch::render_tab();
+				WPMCP_Login_Alerts::render_tab();
 			} elseif ( 'activity' === $tab ) {
 				self::render_activity();
 			} else {
@@ -424,6 +450,7 @@ class WPMCP_Admin {
 		$list = array(
 			'signedout' => array( 'success', 'The app was signed out. It can connect again after approval.' ),
 			'removed'   => array( 'success', 'The app registration and its tokens were removed.' ),
+			'sec_saved'      => array( 'success', 'Sign-in alert settings saved.' ),
 			'watch_saved'    => array( 'success', 'File watch settings saved.' ),
 			'watch_baseline' => array( 'success', 'Baseline saved. The files as they are now count as normal.' ),
 			'watch_checked'  => array( 'success', 'Check finished.' ),
@@ -432,6 +459,8 @@ class WPMCP_Admin {
 			'locked'    => array( 'success', 'File editing is locked again. The site is back as it was.' ),
 			'access'    => array( 'success', 'The access level was saved. It applies to the next request the app makes.' ),
 			'undone'    => array( 'success', 'The change was undone.' ),
+			'tools_reset'      => array( 'success', 'Tool groups are back to their defaults and no plugin is editable. Other settings were not touched.' ),
+			'activity_cleared' => array( 'success', 'Activity was cleared.' ),
 			'undo_failed' => array( 'error', 'Could not undo: ' . (string) get_transient( 'wpmcp_undo_err_' . get_current_user_id() ) ),
 			'apppw'     => array( 'success', 'Application password created. It is filled into the configs below and will not be shown again.' ),
 			'noapppw'   => array( 'error', 'Application Passwords are not available for your account (they need HTTPS or WP_ENVIRONMENT_TYPE=local).' ),
@@ -987,6 +1016,7 @@ class WPMCP_Admin {
 				</div>
 				<?php self::render_editable_plugins( $s ); ?>
 				<div class="wpmcp-panel__foot">
+					<a class="wpmcp-btn wpmcp-btn--danger" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=wpmcp_reset_tools' ), 'wpmcp_reset_tools' ) ); ?>" data-wpmcp-confirm="Reset every tool group to its default and make no plugin editable? Your other settings stay as they are. Unsaved changes on this page are lost.">Reset to default</a>
 					<span class="wpmcp-dirty-msg">You have unsaved changes.</span>
 					<button type="submit" class="wpmcp-btn wpmcp-btn--primary">Save changes</button>
 				</div>
