@@ -43,6 +43,8 @@ class WPMCP_Settings {
 				'security'    => 1,
 				// Typed SEO field writes (v0.17.0): opt-in.
 				'seo-edit'    => 0,
+				// Structured data, FAQ blocks, llms.txt and AI crawler rules: opt-in.
+				'geo-edit'    => 0,
 				// Installing / updating / deleting plugins and themes: opt-in.
 				'manage'      => 0,
 				// Plugin source files: read and write are both opt-in; writes also need a ticked plugin below.

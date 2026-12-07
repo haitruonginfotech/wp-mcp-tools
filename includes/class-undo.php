@@ -34,7 +34,7 @@ final class WPMCP_Undo {
 
 	/** Before a write: remember what will be overwritten. */
 	public static function capture( string $slug, array $input ): ?array {
-		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'flatsome-edit-post', 'wpbakery-edit-post' ), true ) ) {
+		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'flatsome-edit-post', 'wpbakery-edit-post', 'add-faq' ), true ) ) {
 			$post = get_post( absint( $input['id'] ?? 0 ) );
 			if ( ! $post ) {
 				return null;
@@ -84,6 +84,17 @@ final class WPMCP_Undo {
 		}
 		if ( class_exists( 'WPMCP_Wordfence' ) && in_array( $slug, WPMCP_Wordfence::UNDO_TOOLS, true ) ) {
 			return WPMCP_Wordfence::snapshot( $slug, $input );
+		}
+		if ( class_exists( 'WPMCP_Geo_Edit' ) && isset( WPMCP_Geo_Edit::OPTIONS_BY_TOOL[ $slug ] ) ) {
+			return WPMCP_Geo_Edit::snapshot( $slug, $input );
+		}
+		if ( 'set-schema' === $slug && empty( $input['dry_run'] ) && class_exists( 'WPMCP_Geo_Edit' ) ) {
+			$id = absint( $input['id'] ?? 0 );
+			if ( ! $id || ! get_post( $id ) ) {
+				return null;
+			}
+			$cur = get_post_meta( $id, WPMCP_Geo_Edit::META, true );
+			return array( 'type' => 'postmeta', 'id' => $id, 'old' => array( WPMCP_Geo_Edit::META => array( 'absent' => ! metadata_exists( 'post', $id, WPMCP_Geo_Edit::META ), 'value' => $cur ) ) );
 		}
 		if ( class_exists( 'WPMCP_Beaver_Edit' ) && in_array( $slug, WPMCP_Beaver_Edit::WRITE_TOOLS, true ) && empty( $input['dry_run'] ) ) {
 			return WPMCP_Beaver_Edit::snapshot( absint( $input['id'] ?? 0 ) ); // Layout data is objects: stored serialized.
@@ -143,6 +154,8 @@ final class WPMCP_Undo {
 				return WPMCP_Revslider::finish( $snap, $result );
 			case 'wordfence':
 				return WPMCP_Wordfence::finish( $snap, $result );
+			case 'geo':
+				return WPMCP_Geo_Edit::finish( $snap, $result );
 			case 'trashed':
 				return ! empty( $result['trashed'] ) ? $snap : null;
 			case 'created':
@@ -252,6 +265,8 @@ final class WPMCP_Undo {
 				return WPMCP_Revslider::restore( $snap, $changed );
 			case 'wordfence':
 				return WPMCP_Wordfence::restore( $snap, $changed );
+			case 'geo':
+				return WPMCP_Geo_Edit::restore( $snap, $changed );
 			case 'created':
 				$post = get_post( $snap['id'] );
 				if ( ! $post ) {

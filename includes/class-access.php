@@ -33,7 +33,7 @@ class WPMCP_Access {
 		'restore-revision', 'update-fields', 'create-term', 'upload-media', 'create-upload-session', 'upload-media-chunk',
 		'elementor-add-element', 'elementor-update-element', 'elementor-move-element', 'elementor-remove-element',
 		'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page', 'elementor-edit-post',
-		'beaver-edit-post', 'flatsome-edit-post', 'wpbakery-edit-post',
+		'beaver-edit-post', 'flatsome-edit-post', 'wpbakery-edit-post', 'set-schema', 'add-faq',
 	);
 
 	/** Post statuses that are not public. */
@@ -167,7 +167,7 @@ class WPMCP_Access {
 	 * Unknown or non-post targets count as live ('publish'), so they are refused.
 	 */
 	private static function target_post( string $slug, array $input ): ?string {
-		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'update-post-meta', 'set-post-terms', 'update-seo', 'elementor-add-element', 'elementor-update-element', 'elementor-move-element', 'elementor-remove-element', 'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page', 'beaver-edit-post', 'flatsome-edit-post', 'wpbakery-edit-post' ), true ) ) {
+		if ( in_array( $slug, array( 'update-post', 'replace-in-post', 'update-post-meta', 'set-post-terms', 'update-seo', 'elementor-add-element', 'elementor-update-element', 'elementor-move-element', 'elementor-remove-element', 'elementor-duplicate-element', 'elementor-replace-text', 'elementor-batch', 'elementor-build-page', 'beaver-edit-post', 'flatsome-edit-post', 'wpbakery-edit-post', 'set-schema', 'add-faq' ), true ) ) {
 			$post = get_post( absint( $input['id'] ?? 0 ) );
 			return $post ? $post->post_status : 'publish';
 		}

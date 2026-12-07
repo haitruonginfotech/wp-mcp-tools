@@ -971,6 +971,7 @@ class WPMCP_Admin {
 			'litespeed'     => 'dashicons-performance',
 			'revslider'     => 'dashicons-images-alt2',
 			'wordfence'     => 'dashicons-shield',
+			'geo-edit'      => 'dashicons-search',
 			'manage'      => 'dashicons-admin-plugins',
 			'plugin-read' => 'dashicons-media-code',
 			'plugin-write' => 'dashicons-edit',

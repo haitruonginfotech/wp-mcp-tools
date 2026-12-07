@@ -33,6 +33,7 @@ class WPMCP_Plugin {
 		'WPMCP_Activity',
 		'WPMCP_Seo',
 		'WPMCP_Seo_Fields',
+		'WPMCP_Geo_Edit',
 		'WPMCP_Integrity',
 		'WPMCP_Watch',
 		'WPMCP_Login_Alerts',
@@ -54,6 +55,7 @@ class WPMCP_Plugin {
 		WPMCP_Unlock::init(); // Optional add-on (v0.14.0).
 		WPMCP_Watch::init(); // Optional add-on (v0.15.0).
 		WPMCP_Login_Alerts::init(); // Optional add-on.
+		WPMCP_Geo_Edit::init(); // JSON-LD, llms.txt and robots.txt output (set with the geo-edit tools).
 
 		foreach ( self::MODULES as $module ) {
 			$module::register();
