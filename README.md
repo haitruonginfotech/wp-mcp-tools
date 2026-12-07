@@ -13,7 +13,7 @@ WordPress plugin that turns your site into a **dedicated MCP server** for AI ass
 ## Requirements
 
 - WordPress 6.9+ (Abilities API in core), PHP 7.4+
-- Nothing else. The MCP Adapter (0.7.1) is bundled. If the standalone MCP Adapter plugin, or another plugin that bundles it, is also active, the newest copy is used.
+- Nothing else. The MCP Adapter (0.7.2) is bundled. If the standalone MCP Adapter plugin, or another plugin that bundles it, is also active, the newest copy is used.
 - Optional: Secure Custom Fields / ACF (enables the `fields` group), Elementor 4.x (enables the `elementor` group)
 - OAuth needs pretty permalinks, and the web server must pass the `Authorization` header to PHP (the default WordPress `.htaccess` does)
 
@@ -301,6 +301,7 @@ The source code of WP MCP Tools is released under the [MIT License](LICENSE) (fr
 | 0.30.1 | 2026-12-02 | **Fix:** the *Beaver Builder edit* and *Flatsome UX Builder edit* switches on the Tools screen were not saved (they switched themselves off again). Both groups are now remembered. |
 | 0.31.1 | 2026-12-02 | **LiteSpeed Cache:** new group `litespeed` (off by default; `litespeed-get-settings`, `litespeed-update-settings`, `litespeed-purge`): read and change LiteSpeed Cache settings the way its Settings screen does, and purge the cache. API keys and passwords are never shown or changed. Undo supported. |
 | 0.31.2 | 2026-12-03 | **Sign-in and administrator alerts:** emails the watch recipients when an administrator signs in from a new IP address, when an administrator is created or promoted, or when an administrator's password or email changes; keeps the last 100 events; new read-only tool `security-login-history` (also reads Wordfence's sign-in history). **Tools tab:** *Reset to default* button (with confirmation). **Activity tab:** *Clear activity* button (with confirmation). |
+| 1.34.4 | 2026-12-07 | **Bundled MCP Adapter updated 0.7.1 → 0.7.2** (adds the ability permission checker; Jetpack autoloader 6.0.2). Includes the `geo-edit` group from 0.34.4. |
 | 0.34.4 | 2026-12-07 | **SEO / GEO write:** new group `geo-edit` (off by default): `set-schema` (JSON-LD: FAQPage, HowTo, Article, Service, LocalBusiness, Product), `add-faq` (FAQ section and direct answer at the top of a post), `set-llms-txt` (serves `/llms.txt`, own text or generated), `set-ai-crawlers` (allow / block AI crawlers in robots.txt); read tools `get-schema`, `get-llms-txt`, `get-ai-crawlers` in group `seo`. Undo for post content, schema, llms.txt and crawler rules. |
 | 0.34.3 | 2026-12-07 | **Wordfence:** new group `wordfence` (`wordfence-status`, `wordfence-list-issues`, `wordfence-list-blocks`, `wordfence-get-options`, `wordfence-block-ip`, `wordfence-unblock-ip`, `wordfence-allowlist`, `wordfence-update-issues`, `wordfence-update-options`, `wordfence-scan`) to read firewall / scan state, issues and blocks, and block IPs, manage the allowlist, handle issues, change safe settings and start or stop a scan, through Wordfence's own classes; with Undo for settings and the allowlist. |
 | 0.33.3 | 2026-12-07 | **WPBakery Page Builder:** new group `wpbakery-edit` (`wpbakery-get-layout`, `wpbakery-get-node`, `wpbakery-find`, `wpbakery-edit-post`) to read and edit pages built with WPBakery (rows, columns, inner rows, elements, `css` design classes, raw HTML/JS with `unfiltered_html`), with Undo. |

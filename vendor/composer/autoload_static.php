@@ -4,30 +4,30 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit9ce12e82a21506aaeb8daf2fbe117744
+class ComposerStaticInit45347482abacb21f5d907025ca315afb
 {
     public static $prefixLengthsPsr4 = array (
-        'W' =>
+        'W' => 
         array (
             'WP\\McpSchema\\' => 13,
             'WP\\MCP\\' => 7,
         ),
-        'A' =>
+        'A' => 
         array (
             'Automattic\\Jetpack\\Autoloader\\' => 30,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'WP\\McpSchema\\' =>
+        'WP\\McpSchema\\' => 
         array (
             0 => __DIR__ . '/..' . '/wordpress/php-mcp-schema/src',
         ),
-        'WP\\MCP\\' =>
+        'WP\\MCP\\' => 
         array (
             0 => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes',
         ),
-        'Automattic\\Jetpack\\Autoloader\\' =>
+        'Automattic\\Jetpack\\Autoloader\\' => 
         array (
             0 => __DIR__ . '/..' . '/automattic/jetpack-autoloader/src',
         ),
@@ -67,6 +67,7 @@ class ComposerStaticInit9ce12e82a21506aaeb8daf2fbe117744
         'WP\\MCP\\Domain\\Tools\\McpToolCallContext' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Tools/McpToolCallContext.php',
         'WP\\MCP\\Domain\\Tools\\RegisterAbilityAsMcpTool' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Tools/RegisterAbilityAsMcpTool.php',
         'WP\\MCP\\Domain\\Utils\\AbilityArgumentNormalizer' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Utils/AbilityArgumentNormalizer.php',
+        'WP\\MCP\\Domain\\Utils\\AbilityPermissionChecker' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Utils/AbilityPermissionChecker.php',
         'WP\\MCP\\Domain\\Utils\\ContentBlockHelper' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Utils/ContentBlockHelper.php',
         'WP\\MCP\\Domain\\Utils\\McpAbilityMeta' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Utils/McpAbilityMeta.php',
         'WP\\MCP\\Domain\\Utils\\McpAnnotationMapper' => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes/Domain/Utils/McpAnnotationMapper.php',
@@ -308,9 +309,9 @@ class ComposerStaticInit9ce12e82a21506aaeb8daf2fbe117744
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit9ce12e82a21506aaeb8daf2fbe117744::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit9ce12e82a21506aaeb8daf2fbe117744::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit9ce12e82a21506aaeb8daf2fbe117744::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit45347482abacb21f5d907025ca315afb::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit45347482abacb21f5d907025ca315afb::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit45347482abacb21f5d907025ca315afb::$classMap;
 
         }, null, ClassLoader::class);
     }

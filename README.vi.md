@@ -13,7 +13,7 @@ Plugin WordPress biến website thành một **máy chủ MCP riêng** cho các 
 ## Yêu cầu
 
 - WordPress 6.9+ (Abilities API có sẵn trong core), PHP 7.4+
-- Không cần gì thêm. MCP Adapter (0.7.1) đã nhúng sẵn. Nếu plugin MCP Adapter riêng, hoặc plugin khác có nhúng nó, cũng đang bật thì bản mới nhất được dùng.
+- Không cần gì thêm. MCP Adapter (0.7.2) đã nhúng sẵn. Nếu plugin MCP Adapter riêng, hoặc plugin khác có nhúng nó, cũng đang bật thì bản mới nhất được dùng.
 - Tùy chọn: Secure Custom Fields / ACF (bật nhóm `fields`), Elementor 4.x (bật nhóm `elementor`)
 - OAuth cần bật permalink dạng đẹp (pretty permalinks), và web server phải chuyển header `Authorization` cho PHP (`.htaccess` mặc định của WordPress đã làm việc này)
 
@@ -297,6 +297,7 @@ Mã nguồn của WP MCP Tools được phát hành theo [giấy phép MIT](LICE
 | 0.30.1 | 2026-12-02 | **Sửa lỗi:** công tắc *Beaver Builder edit* và *Flatsome UX Builder edit* ở màn hình Tools không được lưu (tự tắt lại). Cả hai nhóm giờ được ghi nhớ. |
 | 0.31.1 | 2026-12-02 | **LiteSpeed Cache:** nhóm mới `litespeed` (mặc định tắt; `litespeed-get-settings`, `litespeed-update-settings`, `litespeed-purge`): đọc và sửa cài đặt LiteSpeed Cache như màn hình Settings của nó, và xóa cache. Không bao giờ hiện hay đổi API key và mật khẩu. Có Undo. |
 | 0.31.2 | 2026-12-03 | **Cảnh báo đăng nhập và quản trị viên:** gửi email cho người nhận của theo dõi file khi admin đăng nhập từ IP mới, khi có admin mới hoặc được nâng quyền, hoặc khi admin đổi mật khẩu/email; lưu 100 sự kiện gần nhất; tool chỉ đọc mới `security-login-history` (đọc thêm lịch sử đăng nhập của Wordfence). **Tab Tools:** nút *Reset to default* (có xác nhận). **Tab Activity:** nút *Clear activity* (có xác nhận). |
+| 1.34.4 | 2026-12-07 | **Cập nhật MCP Adapter nhúng sẵn 0.7.1 → 0.7.2** (thêm bộ kiểm tra quyền ability; Jetpack autoloader 6.0.2). Gồm cả nhóm `geo-edit` của 0.34.4. |
 | 0.34.4 | 2026-12-07 | **SEO / GEO (ghi):** nhóm mới `geo-edit` (mặc định tắt): `set-schema` (JSON-LD: FAQPage, HowTo, Article, Service, LocalBusiness, Product), `add-faq` (mục hỏi đáp và câu trả lời trực tiếp ở đầu bài), `set-llms-txt` (phục vụ `/llms.txt`, tự viết hoặc dựng từ site), `set-ai-crawlers` (cho phép / chặn AI crawler trong robots.txt); tool đọc `get-schema`, `get-llms-txt`, `get-ai-crawlers` trong nhóm `seo`. Có Undo cho nội dung bài, schema, llms.txt và rule crawler. |
 | 0.34.3 | 2026-12-07 | **Wordfence:** nhóm mới `wordfence` (`wordfence-status`, `wordfence-list-issues`, `wordfence-list-blocks`, `wordfence-get-options`, `wordfence-block-ip`, `wordfence-unblock-ip`, `wordfence-allowlist`, `wordfence-update-issues`, `wordfence-update-options`, `wordfence-scan`) để đọc trạng thái firewall / quét, vấn đề và IP bị chặn, đồng thời chặn IP, quản lý allowlist, xử lý vấn đề, đổi cài đặt an toàn, bật hoặc dừng quét, thông qua chính các class của Wordfence; có Undo cho cài đặt và allowlist. |
 | 0.33.3 | 2026-12-07 | **WPBakery Page Builder:** nhóm mới `wpbakery-edit` (`wpbakery-get-layout`, `wpbakery-get-node`, `wpbakery-find`, `wpbakery-edit-post`) để đọc và sửa trang dựng bằng WPBakery (row, column, inner row, element, class thiết kế `css`, HTML/JS thô cần `unfiltered_html`), có Undo. |
