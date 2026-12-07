@@ -35,6 +35,7 @@ class WPMCP_Settings {
 				'flatsome-edit' => 1,
 				// LiteSpeed Cache settings and purge (v0.31.1): opt-in, changes how the whole site is served.
 				'litespeed'     => 0,
+				'revslider'      => 1,
 				// Read-only audits (v0.15.0).
 				'seo'         => 1,
 				'security'    => 1,

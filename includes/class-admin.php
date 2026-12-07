@@ -968,6 +968,7 @@ class WPMCP_Admin {
 			'beaver-edit'   => 'dashicons-layout',
 			'flatsome-edit' => 'dashicons-layout',
 			'litespeed'     => 'dashicons-performance',
+			'revslider'     => 'dashicons-images-alt2',
 			'manage'      => 'dashicons-admin-plugins',
 			'plugin-read' => 'dashicons-media-code',
 			'plugin-write' => 'dashicons-edit',

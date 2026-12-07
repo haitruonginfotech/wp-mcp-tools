@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       WP MCP Tools
  * Description:       Registers WordPress abilities (posts, pages, CPT, taxonomies, SCF/ACF fields, media, menus, options, theme files) and exposes them as a dedicated MCP server through the bundled WordPress MCP Adapter, with OAuth 2.1 or Application Password sign-in.
- * Version:           0.31.2
+ * Version:           0.32.3
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Hai Truong IT
@@ -16,10 +16,42 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WPMCP_VERSION', '0.31.2' );
+define( 'WPMCP_VERSION', '0.32.3' );
 define( 'WPMCP_FILE', __FILE__ );
 define( 'WPMCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPMCP_URL', plugin_dir_url( __FILE__ ) );
+
+/**
+ * Keep PHP notices and deprecations out of the sign-in and MCP responses.
+ *
+ * With WP_DEBUG on, another plugin's notice is printed into the response and the JSON the client reads (the OAuth
+ * discovery documents, the MCP replies) no longer parses. For these URLs only, stop PHP from displaying errors (they are
+ * still logged) and hold back early output so the JSON helper can discard it. Turn off with:
+ * add_filter( 'wpmcp_suppress_error_output', '__return_false' );
+ * Output printed by a plugin that loads before this one cannot be recalled when PHP is not buffering: the Diagnose tool
+ * reports it as "oauth_json_polluted". A must-use plugin calling the same code fixes that case.
+ */
+if ( ! function_exists( 'wpmcp_guard_output' ) ) {
+	function wpmcp_guard_output(): void {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( '' === $uri ) {
+			return;
+		}
+		$oauth = false !== strpos( $uri, '/.well-known/oauth-' ) || false !== strpos( $uri, '/wpmcp-oauth/' );
+		$mcp   = false !== strpos( $uri, '/wp-json/wp-mcp-tools/' ) || false !== strpos( $uri, 'rest_route=/wp-mcp-tools/' ) || false !== strpos( $uri, 'rest_route=%2Fwp-mcp-tools%2F' );
+		if ( ! $oauth && ! $mcp ) {
+			return;
+		}
+		if ( ! apply_filters( 'wpmcp_suppress_error_output', true ) ) {
+			return;
+		}
+		@ini_set( 'display_errors', '0' ); // phpcs:ignore WordPress.PHP.IniSet.Risky,WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( $oauth && 0 === ob_get_level() ) {
+			ob_start();
+		}
+	}
+}
+wpmcp_guard_output();
 
 /** Ability namespace. MCP tool names become "wpmcp-<tool>". */
 define( 'WPMCP_NS', 'wpmcp' );
@@ -75,6 +107,7 @@ require_once WPMCP_DIR . 'includes/abilities/class-beaver-edit.php';
 require_once WPMCP_DIR . 'includes/class-flatsome-tree.php';
 require_once WPMCP_DIR . 'includes/abilities/class-flatsome-edit.php';
 require_once WPMCP_DIR . 'includes/abilities/class-litespeed.php';
+require_once WPMCP_DIR . 'includes/abilities/class-revslider.php';
 require_once WPMCP_DIR . 'includes/oauth/class-oauth-store.php';
 require_once WPMCP_DIR . 'includes/oauth/class-oauth-server.php';
 require_once WPMCP_DIR . 'includes/class-connection-check.php';

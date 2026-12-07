@@ -79,6 +79,9 @@ final class WPMCP_Undo {
 		if ( 'litespeed-update-settings' === $slug && empty( $input['dry_run'] ) && class_exists( 'WPMCP_Litespeed' ) ) {
 			return WPMCP_Litespeed::snapshot( $input );
 		}
+		if ( class_exists( 'WPMCP_Revslider' ) && in_array( $slug, WPMCP_Revslider::UNDO_TOOLS, true ) ) {
+			return WPMCP_Revslider::snapshot( $slug, $input );
+		}
 		if ( class_exists( 'WPMCP_Beaver_Edit' ) && in_array( $slug, WPMCP_Beaver_Edit::WRITE_TOOLS, true ) && empty( $input['dry_run'] ) ) {
 			return WPMCP_Beaver_Edit::snapshot( absint( $input['id'] ?? 0 ) ); // Layout data is objects: stored serialized.
 		}
@@ -133,6 +136,8 @@ final class WPMCP_Undo {
 				return $snap;
 			case 'litespeed':
 				return WPMCP_Litespeed::finish( $snap, $result );
+			case 'revslider':
+				return WPMCP_Revslider::finish( $snap, $result );
 			case 'trashed':
 				return ! empty( $result['trashed'] ) ? $snap : null;
 			case 'created':
@@ -238,6 +243,8 @@ final class WPMCP_Undo {
 				return true;
 			case 'litespeed':
 				return WPMCP_Litespeed::restore( $snap, $changed );
+			case 'revslider':
+				return WPMCP_Revslider::restore( $snap, $changed );
 			case 'created':
 				$post = get_post( $snap['id'] );
 				if ( ! $post ) {

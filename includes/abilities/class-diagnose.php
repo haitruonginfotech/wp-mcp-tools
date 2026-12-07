@@ -219,6 +219,20 @@ class WPMCP_Diagnose {
 					? self::check( 'oauth_server_metadata', 'ok', 'Authorization-server metadata (RFC 8414) is served.' )
 					: self::check( 'oauth_server_metadata', 'fail', 'Authorization-server metadata returned HTTP ' . $as['code'] . ' ' . ( $as['error'] ?: '' ), 'Allow ' . wp_parse_url( WPMCP_OAuth_Server::server_metadata_url(), PHP_URL_PATH ) . '.' );
 
+				// A 200 whose body is not JSON: something printed text (usually a PHP notice) before the document.
+				foreach ( array( $prm, $as ) as $doc ) {
+					if ( 200 === $doc['code'] && ! is_array( $doc['json'] ) && '' !== trim( (string) $doc['body'] ) ) {
+						$first   = substr( ltrim( (string) $doc['body'] ), 0, 1 );
+						$checks[] = self::check(
+							'oauth_json_polluted',
+							'fail',
+							'A sign-in document answers HTTP 200 but is not valid JSON (it starts with "' . $first . '"). Text printed before the JSON, usually PHP notices or deprecations shown because WP_DEBUG is on, makes Claude.ai say "Couldn\'t register with the sign-in service".',
+							'Turn off error display: define( \'WP_DEBUG_DISPLAY\', false ); and @ini_set( \'display_errors\', 0 ); in wp-config.php (or WP_DEBUG false), or update the plugin or theme that prints the notice.'
+						);
+						break;
+					}
+				}
+
 				// An empty registration must be rejected by OUR handler with a JSON 400 (nothing is stored).
 				$reg = self::probe( WPMCP_OAuth_Server::endpoint( 'register' ), 'POST', '{}' );
 				$checks[] = ( 400 === $reg['code'] && is_array( $reg['json'] ) && ! empty( $reg['json']['error'] ) )

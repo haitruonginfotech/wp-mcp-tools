@@ -358,6 +358,11 @@ class WPMCP_OAuth_Server {
 	 * @param mixed $data Response body.
 	 */
 	private static function json( $data, int $status = 200, array $headers = array() ): void {
+		// Discard anything a theme or plugin printed before us (PHP notices, deprecations, stray whitespace): a JSON body with
+		// text in front of it cannot be parsed, and the client then reports "Couldn't register with the sign-in service".
+		while ( ob_get_level() > 0 && @ob_end_clean() ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			;
+		}
 		status_header( $status );
 		header( 'Content-Type: application/json; charset=utf-8' );
 		header( 'Cache-Control: no-store' );

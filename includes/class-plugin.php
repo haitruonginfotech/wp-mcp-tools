@@ -27,6 +27,7 @@ class WPMCP_Plugin {
 		'WPMCP_Beaver_Edit',
 		'WPMCP_Flatsome_Edit',
 		'WPMCP_Litespeed',
+		'WPMCP_Revslider',
 		'WPMCP_Activity',
 		'WPMCP_Seo',
 		'WPMCP_Seo_Fields',
