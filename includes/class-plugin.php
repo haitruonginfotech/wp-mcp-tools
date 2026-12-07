@@ -26,6 +26,7 @@ class WPMCP_Plugin {
 		'WPMCP_Elementor_Edit',
 		'WPMCP_Beaver_Edit',
 		'WPMCP_Flatsome_Edit',
+		'WPMCP_Wpbakery_Edit',
 		'WPMCP_Litespeed',
 		'WPMCP_Revslider',
 		'WPMCP_Activity',

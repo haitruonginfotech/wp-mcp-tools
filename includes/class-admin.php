@@ -967,6 +967,7 @@ class WPMCP_Admin {
 			'elementor-edit' => 'dashicons-layout',
 			'beaver-edit'   => 'dashicons-layout',
 			'flatsome-edit' => 'dashicons-layout',
+			'wpbakery-edit' => 'dashicons-layout',
 			'litespeed'     => 'dashicons-performance',
 			'revslider'     => 'dashicons-images-alt2',
 			'manage'      => 'dashicons-admin-plugins',

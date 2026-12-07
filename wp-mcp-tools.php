@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       WP MCP Tools
  * Description:       Registers WordPress abilities (posts, pages, CPT, taxonomies, SCF/ACF fields, media, menus, options, theme files) and exposes them as a dedicated MCP server through the bundled WordPress MCP Adapter, with OAuth 2.1 or Application Password sign-in.
- * Version:           0.32.3
+ * Version:           0.33.3
  * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            Hai Truong IT
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WPMCP_VERSION', '0.32.3' );
+define( 'WPMCP_VERSION', '0.33.3' );
 define( 'WPMCP_FILE', __FILE__ );
 define( 'WPMCP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPMCP_URL', plugin_dir_url( __FILE__ ) );
@@ -106,6 +106,7 @@ require_once WPMCP_DIR . 'includes/class-beaver-tree.php';
 require_once WPMCP_DIR . 'includes/abilities/class-beaver-edit.php';
 require_once WPMCP_DIR . 'includes/class-flatsome-tree.php';
 require_once WPMCP_DIR . 'includes/abilities/class-flatsome-edit.php';
+require_once WPMCP_DIR . 'includes/abilities/class-wpbakery-edit.php';
 require_once WPMCP_DIR . 'includes/abilities/class-litespeed.php';
 require_once WPMCP_DIR . 'includes/abilities/class-revslider.php';
 require_once WPMCP_DIR . 'includes/oauth/class-oauth-store.php';

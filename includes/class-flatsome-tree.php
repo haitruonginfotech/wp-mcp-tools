@@ -42,6 +42,51 @@ final class WPMCP_Flatsome_Tree {
 	/** Optional callable( string $tag ): ?string — 'container' | 'leaf' | null (unknown tag), for the "add" operation. */
 	public static $kind = null;
 
+	/**
+	 * Dialect of the shortcode layout. null = Flatsome UX Builder. Another page builder that keeps its layout as shortcodes (WPBakery)
+	 * sets: label (name in messages), layout_tool (name of its outline tool), raw (tags that hold HTML), raw_wrap [before, after],
+	 * newline (bool: UX Builder puts elements on their own lines), inner (tags renamed when nested: row -> row_inner, or null for the
+	 * Flatsome rule), codec [tags, decode, encode] (content stored encoded, e.g. base64).
+	 *
+	 * @var array|null
+	 */
+	public static $profile = null;
+
+	private static function prof( string $key, $default ) {
+		return is_array( self::$profile ) && array_key_exists( $key, self::$profile ) ? self::$profile[ $key ] : $default;
+	}
+
+	private static function is_raw( string $tag ): bool {
+		return in_array( self::base_tag( $tag ), self::prof( 'raw', self::RAW_TAGS ), true );
+	}
+
+	private static function nl( string $s ): string {
+		return self::prof( 'newline', true ) ? $s : '';
+	}
+
+	private static function coded( string $tag ): bool {
+		$c = self::prof( 'codec', null );
+		return is_array( $c ) && in_array( $tag, $c['tags'], true );
+	}
+
+	/** Content of a raw node as the user sees it (decoded when the tag stores it encoded). */
+	public static function raw_text( WPMCP_Flatsome_Node $n ): string {
+		$raw = (string) $n->raw;
+		if ( self::coded( $n->tag ) ) {
+			$c = self::$profile['codec'];
+			return (string) call_user_func( $c['decode'], $raw );
+		}
+		return $raw;
+	}
+
+	private static function raw_from_content( string $tag, string $content ): string {
+		if ( self::coded( $tag ) ) {
+			return (string) call_user_func( self::$profile['codec']['encode'], $content );
+		}
+		$w = self::prof( 'raw_wrap', array( "\n\n", "\n" ) );
+		return $w[0] . $content . $w[1];
+	}
+
 	/* ------------------------------------------------------------------ */
 	/* Parse                                                                */
 	/* ------------------------------------------------------------------ */
@@ -121,7 +166,7 @@ final class WPMCP_Flatsome_Tree {
 				$add( $root, $stack, $node );
 				continue;
 			}
-			if ( in_array( self::base_tag( $t['tag'] ), self::RAW_TAGS, true ) ) {
+			if ( self::is_raw( $t['tag'] ) ) {
 				$close = null;
 				foreach ( $closers[ $t['tag'] ] ?? array() as $ci ) {
 					if ( $ci > $i ) {
@@ -254,7 +299,7 @@ final class WPMCP_Flatsome_Tree {
 			return self::plain( $n->text );
 		}
 		if ( null !== $n->raw ) {
-			return self::plain( $n->raw );
+			return self::plain( self::raw_text( $n ) );
 		}
 		foreach ( array( 'title', 'text', 'heading', 'label', 'src', 'id', 'link', 'url' ) as $k ) {
 			if ( isset( $n->attrs[ $k ] ) && '' !== (string) $n->attrs[ $k ] ) {
@@ -309,7 +354,7 @@ final class WPMCP_Flatsome_Tree {
 		}
 		$d['attrs'] = $n->attrs;
 		if ( null !== $n->raw ) {
-			$d['content'] = $n->raw;
+			$d['content'] = self::raw_text( $n );
 		}
 		return $d;
 	}
@@ -322,7 +367,7 @@ final class WPMCP_Flatsome_Tree {
 				continue;
 			}
 			if ( '' !== $text ) {
-				$hay = 'text' === $n->kind ? $n->text : ( null !== $n->raw ? $n->raw : '' ) . ' ' . implode( ' ', array_map( 'strval', $n->attrs ) );
+				$hay = 'text' === $n->kind ? $n->text : ( null !== $n->raw ? self::raw_text( $n ) : '' ) . ' ' . implode( ' ', array_map( 'strval', $n->attrs ) );
 				if ( false === stripos( $hay, $text ) ) {
 					continue;
 				}
@@ -387,7 +432,7 @@ final class WPMCP_Flatsome_Tree {
 		$content  = isset( $spec['content'] ) ? (string) $spec['content'] : null;
 		if ( 'text' === $tag ) { // Plain HTML between shortcodes is Flatsome's text element.
 			$n->kind = 'text';
-			$n->text = (string) $content . "\n";
+			$n->text = (string) $content . self::nl( "\n" );
 			return $n;
 		}
 		$n->tag   = $tag;
@@ -401,17 +446,17 @@ final class WPMCP_Flatsome_Tree {
 			}
 		}
 		$kids = isset( $spec['children'] ) && is_array( $spec['children'] ) ? $spec['children'] : array();
-		if ( in_array( self::base_tag( $tag ), self::RAW_TAGS, true ) ) {
+		if ( self::is_raw( $tag ) ) {
 			if ( $kids ) {
 				throw new \InvalidArgumentException( $at . $tag . ' holds HTML ("content"), not child elements.' );
 			}
 			$n->container = true;
-			$n->raw       = "\n\n" . (string) $content . "\n";
+			$n->raw       = self::raw_from_content( $tag, (string) $content );
 			return $n;
 		}
 		$kind = is_callable( self::$kind ) ? call_user_func( self::$kind, $tag ) : null;
 		if ( is_callable( self::$kind ) && null === $kind ) {
-			throw new \InvalidArgumentException( $at . 'unknown element "' . $tag . '" (Flatsome does not know it).' );
+			throw new \InvalidArgumentException( $at . 'unknown element "' . $tag . '" (' . self::prof( 'label', 'Flatsome' ) . ' does not know it).' );
 		}
 		if ( $kids || 'container' === $kind ) {
 			$n->container = true;
@@ -420,18 +465,20 @@ final class WPMCP_Flatsome_Tree {
 					throw new \InvalidArgumentException( $at . 'children[' . $i . '] must be an object.' );
 				}
 				$n->children[] = self::build( $k, $at . 'children[' . $i . ']: ' );
-				$n->children[] = self::ws( "\n" );
+				$n->children[] = self::ws( self::nl( "\n" ) );
 			}
 			if ( null !== $content ) {
 				$t             = new WPMCP_Flatsome_Node();
 				$t->kind       = 'text';
-				$t->text       = $content . "\n";
+				$t->text       = $content . self::nl( "\n" );
 				$n->children[] = $t;
 			}
 			$n->raw = null;
 			// Flatsome writes "[tag]\n\n" + children + "\n[/tag]\n".
-			array_unshift( $n->children, self::ws( "\n\n" ) );
-			$n->children[] = self::ws( "\n" );
+			if ( self::prof( 'newline', true ) ) {
+				array_unshift( $n->children, self::ws( "\n\n" ) );
+				$n->children[] = self::ws( "\n" );
+			}
 		} elseif ( null !== $content ) {
 			throw new \InvalidArgumentException( $at . '"' . $tag . '" has no content; use attrs.' );
 		}
@@ -513,8 +560,16 @@ final class WPMCP_Flatsome_Tree {
 			}
 		}
 		if ( null !== $n->raw ) {
-			$n->raw = str_replace( $search, $replace, $n->raw, $c );
-			$count += $c;
+			if ( self::coded( $n->tag ) ) {
+				$text = str_replace( $search, $replace, self::raw_text( $n ), $c );
+				if ( $c ) {
+					$n->raw = self::raw_from_content( $n->tag, $text );
+					$count += $c;
+				}
+			} else {
+				$n->raw = str_replace( $search, $replace, $n->raw, $c );
+				$count += $c;
+			}
 		}
 		foreach ( $n->children as $k ) {
 			$count += self::replace_in( $k, $search, $replace );
@@ -535,7 +590,18 @@ final class WPMCP_Flatsome_Tree {
 				if ( $depth >= self::MAX_DEPTH ) {
 					throw new \InvalidArgumentException( 'Elements can be nested at most ' . self::MAX_DEPTH . ' levels deep.' );
 				}
-				$want = 0 === $depth ? $base : $base . '_inner' . ( $depth >= 2 ? '_' . ( $depth - 1 ) : '' );
+				$inner = self::prof( 'inner', null );
+				if ( is_array( $inner ) ) {
+					if ( ! in_array( $base, $inner, true ) ) {
+						$want = $n->tag; // Other elements keep their name when nested.
+					} elseif ( $depth >= 2 ) {
+						throw new \InvalidArgumentException( 'A ' . $base . ' can be nested one level only (row > column > inner row > inner column).' );
+					} else {
+						$want = 0 === $depth ? $base : $base . '_inner';
+					}
+				} else {
+					$want = 0 === $depth ? $base : $base . '_inner' . ( $depth >= 2 ? '_' . ( $depth - 1 ) : '' );
+				}
 				if ( $want !== $n->tag ) {
 					if ( ! $n->dirty && '' !== $n->open ) {
 						$n->open = preg_replace( '/^\[[a-z0-9_\-]+/', '[' . $want, $n->open, 1 );
@@ -578,7 +644,7 @@ final class WPMCP_Flatsome_Tree {
 				$n = $ids[ $id ] ?? null;
 			}
 			if ( ! $n ) {
-				throw new \InvalidArgumentException( $at . 'node "' . $id . '" was not found (see flatsome-get-layout; ids are paths like 0.1.2).' );
+				throw new \InvalidArgumentException( $at . 'node "' . $id . '" was not found (see ' . self::prof( 'layout_tool', 'flatsome-get-layout' ) . '; ids are paths like 0.1.2).' );
 			}
 			if ( in_array( $n, $gone, true ) ) {
 				throw new \InvalidArgumentException( $at . 'node "' . $id . '" was removed by an earlier operation.' );
@@ -592,7 +658,7 @@ final class WPMCP_Flatsome_Tree {
 			}
 			$p = $find( $pid, $at );
 			if ( 'tag' !== $p->kind || ! $p->container || null !== $p->raw ) {
-				throw new \InvalidArgumentException( $at . 'node "' . $pid . '" cannot hold elements (parent must be a section, row, col, ux_banner ... or "" for the top level).' );
+				throw new \InvalidArgumentException( $at . 'node "' . $pid . '" cannot hold elements (parent must be a container element or "" for the top level).' );
 			}
 			if ( $moving && ( $p === $moving || self::contains( $moving, $p ) ) ) {
 				throw new \InvalidArgumentException( $at . 'a node cannot go into itself.' );
@@ -603,7 +669,7 @@ final class WPMCP_Flatsome_Tree {
 			$sib   = &WPMCP_Flatsome_Tree::siblings_ref( $roots, $parent );
 			$idx   = WPMCP_Flatsome_Tree::index_for( $sib, $pos, null === $parent );
 			$parts = array( $node );
-			if ( "\n" !== substr( WPMCP_Flatsome_Tree::serialize( $parts ), -1 ) ) {
+			if ( WPMCP_Flatsome_Tree::wants_newline() && "\n" !== substr( WPMCP_Flatsome_Tree::serialize( $parts ), -1 ) ) {
 				$parts[] = WPMCP_Flatsome_Tree::new_line(); // Keep elements on their own lines, like UX Builder does.
 			}
 			array_splice( $sib, $idx, 0, $parts );
@@ -668,9 +734,9 @@ final class WPMCP_Flatsome_Tree {
 					if ( 'text' === $n->kind ) {
 						$n->text = (string) $op['content'];
 					} elseif ( null !== $n->raw ) {
-						$n->raw = "\n\n" . (string) $op['content'] . "\n";
+						$n->raw = self::raw_from_content( $n->tag, (string) $op['content'] );
 					} else {
-						throw new \InvalidArgumentException( $at . 'only text, ux_text, ux_html and ux_gutenberg have "content".' );
+						throw new \InvalidArgumentException( $at . 'only plain text and elements that hold text or HTML have "content".' );
 					}
 					$done[] = 'content';
 				}
@@ -715,6 +781,10 @@ final class WPMCP_Flatsome_Tree {
 			return $roots;
 		}
 		return $parent->children;
+	}
+
+	public static function wants_newline(): bool {
+		return (bool) self::prof( 'newline', true );
 	}
 
 	public static function new_line(): WPMCP_Flatsome_Node {
