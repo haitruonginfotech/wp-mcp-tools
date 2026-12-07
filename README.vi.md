@@ -1,6 +1,15 @@
-# WP MCP Tools
+<p align="center"><img src="docs/images/banner.png" alt="WP MCP Tools" width="100%"></p>
 
-[English](README.md) · **Tiếng Việt**
+<h3 align="center">Biến website WordPress thành máy chủ MCP cho các trợ lý AI</h3>
+
+<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b></p>
+
+<p align="center">
+  <a href="https://github.com/haitruonginfotech/wp-mcp-tools/releases"><img alt="release" src="https://img.shields.io/github/v/release/haitruonginfotech/wp-mcp-tools?color=0f766e"></a>
+  <img alt="WordPress 6.9+" src="https://img.shields.io/badge/WordPress-6.9%2B-21759b">
+  <img alt="PHP 7.4+" src="https://img.shields.io/badge/PHP-7.4%2B-777bb4">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-OAuth%202.1-0f766e">
+</p>
 
 Plugin WordPress biến website thành một **máy chủ MCP riêng** cho các trợ lý AI (Claude, ChatGPT, Cursor, VS Code và các client khác). Plugin đăng ký các ability của **Abilities API** cho nội dung, field SCF/ACF, media, menu, option và file theme, rồi phục vụ chúng qua [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter) chính thức, đã được **nhúng sẵn** trong `vendor/`. Quản lý plugin, sửa file plugin và công cụ Elementor là các nhóm tùy chọn, mặc định tắt hoặc bật theo nhóm.
 
@@ -8,7 +17,23 @@ Plugin WordPress biến website thành một **máy chủ MCP riêng** cho các 
 - Tên tool: `wpmcp-<tool>`, ví dụ `wpmcp-list-posts`, `wpmcp-update-fields`
 - Hai cách đăng nhập: **OAuth 2.1** (đăng nhập và bấm Approve trên trình duyệt, khuyên dùng) và **Application Password** (Basic auth)
 - Trang quản trị: menu **MCP Tools** → *Connection* (trạng thái, cài đặt, app đã kết nối, hướng dẫn cho từng client, kiểm tra kết nối) và *Tools* (bật/tắt nhóm, danh sách tool)
-- Menu **MCP** trên thanh admin bar (chỉ quản trị viên): trạng thái, **Turn MCP on/off**. Khi tắt MCP, endpoint MCP và OAuth trả về 404.
+- Menu **MCP** trên thanh admin bar (tùy chọn, mặc định tắt, bật trong cài đặt *Connection*; chỉ quản trị viên): trạng thái, **Turn MCP on/off**. Khi tắt MCP, endpoint MCP và OAuth trả về 404.
+
+## Hình ảnh minh họa
+
+Ảnh minh họa các màn hình quản trị và một phiên làm việc với AI (dữ liệu mẫu).
+
+**Connection:** trạng thái, endpoint, cách đăng nhập và cài đặt trong một màn hình.
+
+![Màn hình Connection](docs/images/connection.png)
+
+**Tools:** mỗi nhóm tool một công tắc; nhóm rủi ro cao mặc định tắt cho đến khi bạn bật.
+
+![Màn hình Tools](docs/images/tools.png)
+
+**Khi sử dụng:** trợ lý AI chỉnh sửa site qua các tool `wpmcp-*`; mọi thao tác ghi đều có thể hoàn tác.
+
+![Trợ lý AI dùng các tool](docs/images/chat.png)
 
 ## Yêu cầu
 

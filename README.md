@@ -1,6 +1,15 @@
-# WP MCP Tools
+<p align="center"><img src="docs/images/banner.png" alt="WP MCP Tools" width="100%"></p>
 
-**English** · [Tiếng Việt](README.vi.md)
+<h3 align="center">Turn your WordPress site into an MCP server for AI assistants</h3>
+
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
+
+<p align="center">
+  <a href="https://github.com/haitruonginfotech/wp-mcp-tools/releases"><img alt="release" src="https://img.shields.io/github/v/release/haitruonginfotech/wp-mcp-tools?color=0f766e"></a>
+  <img alt="WordPress 6.9+" src="https://img.shields.io/badge/WordPress-6.9%2B-21759b">
+  <img alt="PHP 7.4+" src="https://img.shields.io/badge/PHP-7.4%2B-777bb4">
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-OAuth%202.1-0f766e">
+</p>
 
 WordPress plugin that turns your site into a **dedicated MCP server** for AI assistants (Claude, ChatGPT, Cursor, VS Code and others). It registers WordPress **Abilities API** abilities for content, SCF/ACF fields, media, menus, options and theme files, and serves them through the official [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter), which is **bundled** in `vendor/`. Plugin management, plugin file editing and Elementor tools are available as opt-in groups.
 
@@ -8,7 +17,23 @@ WordPress plugin that turns your site into a **dedicated MCP server** for AI ass
 - Tool names: `wpmcp-<tool>`, for example `wpmcp-list-posts`, `wpmcp-update-fields`
 - Two sign-in methods: **OAuth 2.1** (browser sign-in and approve, recommended) and **Application Password** (Basic auth)
 - Admin: **MCP Tools** menu → *Connection* (status, settings, connected apps, client setup, connection check) and *Tools* (group switches, tool list)
-- Admin bar **MCP** menu (administrators only): status, **Turn MCP on/off**. When MCP is off, the MCP and OAuth endpoints return 404.
+- Optional admin bar **MCP** menu (off by default; enable it in *Connection* settings; administrators only): status, **Turn MCP on/off**. When MCP is off, the MCP and OAuth endpoints return 404.
+
+## Screenshots
+
+Illustrations of the admin screens and a typical AI session (sample data).
+
+**Connection:** status, endpoint, sign-in and settings at a glance.
+
+![Connection screen](docs/images/connection.png)
+
+**Tools:** one switch per tool group; risky groups stay off until you turn them on.
+
+![Tools screen](docs/images/tools.png)
+
+**In use:** an AI assistant edits the site through `wpmcp-*` tools; every write can be undone.
+
+![AI assistant using the tools](docs/images/chat.png)
 
 ## Requirements
 
