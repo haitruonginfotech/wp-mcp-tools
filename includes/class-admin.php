@@ -588,6 +588,14 @@ class WPMCP_Admin {
 
 				<div class="wpmcp-row">
 					<div class="wpmcp-row__text">
+						<h3>Admin bar menu</h3>
+						<p>Show an "MCP" menu in the top admin bar (status and on/off switch) on the dashboard and the website. Off by default. The red "file editing unlocked" button always shows while the lock is open.</p>
+					</div>
+					<div class="wpmcp-row__ctl"><?php self::switch_input( $opt . '[admin_bar]', ! empty( $s['admin_bar'] ), 'Show MCP in the top admin bar' ); ?></div>
+				</div>
+
+				<div class="wpmcp-row">
+					<div class="wpmcp-row__text">
 						<h3><label for="wpmcp-access-default">Default access level</label></h3>
 						<p>What a connection may do unless you set it per app below. <strong>Full</strong>: everything the user's role allows. <strong>Read-only</strong>: reading only. <strong>Drafts only</strong>: reading, plus creating and editing drafts, uploads and terms; no publishing, deleting, live edits, menus, options, themes or plugins. Applies to Application Passwords and to apps without their own level.</p>
 					</div>
@@ -945,7 +953,7 @@ class WPMCP_Admin {
 		foreach ( array( 'endpoint_capability', 'public_url', 'auth_method', 'discovery', 'meta_allow' ) as $k ) {
 			printf( '<input type="hidden" name="%s[%s]" value="%s">', esc_attr( $opt ), esc_attr( $k ), esc_attr( (string) $s[ $k ] ) );
 		}
-		foreach ( array( 'enabled', 'oauth_enabled', 'expose_default_server', 'auto_update' ) as $k ) {
+		foreach ( array( 'enabled', 'oauth_enabled', 'expose_default_server', 'auto_update', 'admin_bar' ) as $k ) {
 			if ( ! empty( $s[ $k ] ) ) {
 				printf( '<input type="hidden" name="%s[%s]" value="1">', esc_attr( $opt ), esc_attr( $k ) );
 			}

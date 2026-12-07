@@ -69,6 +69,8 @@ class WPMCP_Settings {
 			'auth_method'           => 'oauth',
 			// Let WordPress install new WP MCP Tools releases by itself (this plugin only).
 			'auto_update'           => 1,
+			// Show the "MCP" menu in the top admin bar (v1.34.5): opt-in, off by default.
+			'admin_bar'             => 0,
 			// Access level for connections without their own setting: full, read-only or drafts-only.
 			'access_default'        => 'full',
 			// Tool calls per minute per connection. 0 = no limit.
@@ -165,6 +167,7 @@ class WPMCP_Settings {
 		$out['expose_default_server'] = empty( $input['expose_default_server'] ) ? 0 : 1;
 		$out['oauth_enabled']         = empty( $input['oauth_enabled'] ) ? 0 : 1;
 		$out['auto_update']           = empty( $input['auto_update'] ) ? 0 : 1;
+		$out['admin_bar']             = empty( $input['admin_bar'] ) ? 0 : 1;
 		$level                        = class_exists( 'WPMCP_Access' ) ? WPMCP_Access::normalize( $input['access_default'] ?? '' ) : '';
 		$out['access_default']        = '' === $level ? $def['access_default'] : $level;
 		$out['rate_limit']            = min( 6000, max( 0, (int) ( $input['rate_limit'] ?? $def['rate_limit'] ) ) );

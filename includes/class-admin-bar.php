@@ -21,11 +21,11 @@ class WPMCP_Admin_Bar {
 	}
 
 	private static function visible(): bool {
-		return is_admin_bar_showing() && current_user_can( 'manage_options' );
+		return is_admin_bar_showing() && current_user_can( 'manage_options' ) && (bool) WPMCP_Settings::get( 'admin_bar' );
 	}
 
 	public static function menu( WP_Admin_Bar $bar ): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || ! WPMCP_Settings::get( 'admin_bar' ) ) {
 			return;
 		}
 
