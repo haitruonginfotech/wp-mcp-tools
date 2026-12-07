@@ -970,6 +970,7 @@ class WPMCP_Admin {
 			'wpbakery-edit' => 'dashicons-layout',
 			'litespeed'     => 'dashicons-performance',
 			'revslider'     => 'dashicons-images-alt2',
+			'wordfence'     => 'dashicons-shield',
 			'manage'      => 'dashicons-admin-plugins',
 			'plugin-read' => 'dashicons-media-code',
 			'plugin-write' => 'dashicons-edit',

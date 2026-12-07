@@ -29,6 +29,7 @@ class WPMCP_Plugin {
 		'WPMCP_Wpbakery_Edit',
 		'WPMCP_Litespeed',
 		'WPMCP_Revslider',
+		'WPMCP_Wordfence',
 		'WPMCP_Activity',
 		'WPMCP_Seo',
 		'WPMCP_Seo_Fields',
