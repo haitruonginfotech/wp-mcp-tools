@@ -387,6 +387,10 @@ final class WPMCP_Beaver_Edit {
 			if ( WPMCP_Beaver_Tree::hash( $work ) === $data['hash'] ) {
 				$out['note'] = 'Nothing to change in the layout.';
 			} else {
+				$guard = WPMCP_Helpers::unfiltered_guard( get_post_meta( $id, self::PUBLISHED, true ), $work );
+				if ( is_wp_error( $guard ) ) {
+					return $guard;
+				}
 				$out['cache_cleared'] = self::save( $id, $work, $data['had_draft'], $data['had_published'] );
 				$out['saved']         = true;
 				$out['hash']          = WPMCP_Beaver_Tree::hash( $work );

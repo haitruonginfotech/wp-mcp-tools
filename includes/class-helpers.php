@@ -16,6 +16,30 @@ class WPMCP_Helpers {
 		return new WP_Error( 'wpmcp_' . $code, $message, array( 'status' => $status ) );
 	}
 
+	/**
+	 * Accounts without the unfiltered_html capability (for example editors on multisite) may not add scripts, iframes
+	 * or inline event handlers through a page builder, the same rule the builders' own editors apply.
+	 * Compares the content before and after: only ADDING such markup is refused, existing markup may stay.
+	 *
+	 * @param mixed $before Content before the change (string, array or object).
+	 * @param mixed $after  Content after the change.
+	 * @return true|WP_Error
+	 */
+	public static function unfiltered_guard( $before, $after ) {
+		if ( current_user_can( 'unfiltered_html' ) ) {
+			return true;
+		}
+		$count = static function ( $v ): int {
+			$s = is_string( $v ) ? $v : (string) wp_json_encode( $v );
+			$n = preg_match_all( '/(?:<|\\\\u003c)\s*(?:script|iframe|object|embed)\b|javascript\s*:|\bon[a-z]{3,20}\s*=/i', $s );
+			return is_int( $n ) ? $n : 0;
+		};
+		if ( $count( $after ) > $count( $before ) ) {
+			return self::error( 'unfiltered_html_required', 'This change adds script, iframe or event-handler code, which needs the unfiltered_html capability. This account does not have it, so nothing was saved.', 403 );
+		}
+		return true;
+	}
+
 	/* ---------------- schema fragments ---------------- */
 
 	public static function s_int( string $desc, array $extra = array() ): array {

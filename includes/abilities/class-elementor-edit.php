@@ -354,6 +354,10 @@ final class WPMCP_Elementor_Edit {
 	 * @return true|WP_Error
 	 */
 	private static function save( int $id, array $tree ) {
+		$guard = WPMCP_Helpers::unfiltered_guard( get_post_meta( $id, self::META, true ), $tree );
+		if ( is_wp_error( $guard ) ) {
+			return $guard;
+		}
 		$doc = null;
 		try {
 			if ( class_exists( '\Elementor\Plugin' ) && ! empty( \Elementor\Plugin::$instance->documents ) ) {

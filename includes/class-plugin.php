@@ -34,6 +34,8 @@ class WPMCP_Plugin {
 		'WPMCP_Seo',
 		'WPMCP_Seo_Fields',
 		'WPMCP_Geo_Edit',
+		'WPMCP_Search_Console',
+		'WPMCP_Code_Snippets',
 		'WPMCP_Integrity',
 		'WPMCP_Watch',
 		'WPMCP_Login_Alerts',

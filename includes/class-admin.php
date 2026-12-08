@@ -980,6 +980,8 @@ class WPMCP_Admin {
 			'revslider'     => 'dashicons-images-alt2',
 			'wordfence'     => 'dashicons-shield',
 			'geo-edit'      => 'dashicons-search',
+			'searchconsole' => 'dashicons-chart-line',
+			'code-snippets' => 'dashicons-editor-code',
 			'manage'      => 'dashicons-admin-plugins',
 			'plugin-read' => 'dashicons-media-code',
 			'plugin-write' => 'dashicons-edit',

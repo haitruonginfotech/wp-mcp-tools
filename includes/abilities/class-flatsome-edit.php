@@ -264,6 +264,10 @@ final class WPMCP_Flatsome_Edit {
 			if ( $new === $data['content'] ) {
 				$out['note'] = 'Nothing to change in the layout.';
 			} else {
+				$guard = WPMCP_Helpers::unfiltered_guard( $data['content'], $new );
+				if ( is_wp_error( $guard ) ) {
+					return $guard;
+				}
 				$res = wp_update_post( wp_slash( array( 'ID' => $id, 'post_content' => $new ) ), true );
 				if ( is_wp_error( $res ) || ! $res ) {
 					return WPMCP_Helpers::error( 'flatsome_save_failed', 'WordPress could not save the page: ' . ( is_wp_error( $res ) ? $res->get_error_message() : 'unknown error' ) );

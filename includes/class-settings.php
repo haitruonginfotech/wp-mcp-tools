@@ -45,6 +45,9 @@ class WPMCP_Settings {
 				'seo-edit'    => 0,
 				// Structured data, FAQ blocks, llms.txt and AI crawler rules: opt-in.
 				'geo-edit'    => 0,
+				// Google Search Console reports through Site Kit; code snippets (never activated by MCP): both opt-in.
+				'searchconsole' => 0,
+				'code-snippets' => 0,
 				// Installing / updating / deleting plugins and themes: opt-in.
 				'manage'      => 0,
 				// Plugin source files: read and write are both opt-in; writes also need a ticked plugin below.
