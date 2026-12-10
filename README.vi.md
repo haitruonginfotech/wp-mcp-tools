@@ -264,8 +264,8 @@ Nhờ AI chạy các tool này; chúng chỉ đọc và báo cáo, không tự s
 - **`check-integrity`**: so file WordPress core và plugin trên wordpress.org với checksum chính thức; báo file bị sửa, thiếu, hoặc lạ. Plugin premium hoặc tự viết được liệt kê là không xác minh được.
 - **`scan-suspicious`**: file PHP trong uploads, `.htaccess` đổi cách chạy PHP trong uploads, mã kiểu webshell, file PHP lạ ở thư mục gốc, file code mới sửa, administrator mới, plugin đang bật nhưng mất file. Đây là **dấu hiệu để xem xét, không phải kết luận antivirus**: mã hợp lệ có thể bị khớp và mã độc có thể bị sót. Hãy dùng thêm một trình quét chuyên dụng.
 - **`site-health`**: bản cập nhật đang chờ, hạn SSL, cron trễ, dung lượng đĩa, cài đặt debug, lỗi PHP nghiêm trọng gần đây. Uptime không đo được từ bên trong site; hãy dùng dịch vụ giám sát bên ngoài.
-- **Cảnh báo đăng nhập và quản trị viên** (*MCP Tools → Security*, tool `security-login-history`): lưu 100 sự kiện gần nhất (đăng nhập admin, tạo/nâng quyền admin, đổi mật khẩu/email admin) kèm tài khoản, địa chỉ IP, trình duyệt; gửi email tới người nhận của theo dõi file khi admin đăng nhập từ IP mới, có admin mới hoặc được nâng quyền, hoặc admin đổi mật khẩu/email. Đăng nhập thất bại không được lưu; nếu có Wordfence, tool đọc thêm lịch sử của nó. Quốc gia chỉ hiện khi Cloudflare báo.
-- **Theo dõi thay đổi file** (*MCP Tools → Security*, tool `file-watch-baseline` và `file-watch-check`): ghi nhớ kích thước và thời gian của file code (plugin, theme, mu-plugins, PHP trong uploads, PHP và `.htaccess` ở thư mục gốc), kiểm tra mỗi ngày nếu bật, hiện thông báo trong admin và có thể gửi email cho admin khi có file thêm, sửa, xoá. Cập nhật qua WordPress tự lập lại mốc. Đây là cảnh báo theo kích thước và thời gian, không phải hash nội dung; hãy dùng kèm `check-integrity`.
+- **Cảnh báo đăng nhập và quản trị viên** (*MCP Tools → Security*, tool `security-login-history`): lưu 100 sự kiện gần nhất (đăng nhập admin, tạo/nâng quyền admin, đổi mật khẩu/email admin) kèm tài khoản, địa chỉ IP, trình duyệt; gửi email tới người nhận của theo dõi file khi admin đăng nhập từ IP mới, có admin mới hoặc được nâng quyền, hoặc admin đổi mật khẩu/email. Đăng nhập thất bại được ghi trong nhật ký kiểm toán (xem bên dưới) và trả về qua `source=events`; nếu có Wordfence, tool đọc thêm lịch sử của nó. Quốc gia chỉ hiện khi Cloudflare báo.
+- **Theo dõi thay đổi file** (*MCP Tools → Security*, tool `file-watch-baseline` và `file-watch-check`): ghi nhớ kích thước và thời gian của file code (plugin, theme, mu-plugins, PHP trong uploads, PHP và `.htaccess` ở thư mục gốc), kiểm tra mỗi ngày nếu bật, hiện thông báo trong admin và có thể gửi email cho admin khi có file thêm, sửa, xoá. Cập nhật qua WordPress tự lập lại mốc. Mốc mới lưu thêm SHA-256 của file (≤ 5 MB); hãy dùng kèm `check-integrity`.
 
 ## Nhật ký hoạt động
 
@@ -364,3 +364,19 @@ Mã nguồn của WP MCP Tools được phát hành theo [giấy phép MIT](LICE
 | 0.1.0 | 2026-09 | Bản đầu: tool nội dung, taxonomy, SCF/ACF, media, menu, option và file theme; server MCP riêng. |
 
 Ngày của 0.1.0 đến 0.3.0 là ước chừng.
+
+## Nhật ký kiểm toán (audit trail, chỉ đọc)
+
+Các thay đổi không đi qua MCP được ghi vào bảng `wpmcp_audit`: cài/cập nhật/kích hoạt/tắt/xóa plugin và theme, đổi theme, tạo/sửa/đổi quyền/xóa user, đổi `siteurl`, `home`, `admin_email`, `users_can_register`, `default_role`, cùng mọi lần đăng nhập và đăng nhập thất bại (giờ UTC, user, IP, user agent đã cắt ngắn, kết quả). Không bao giờ lưu mật khẩu, hash, token hay nội dung request.
+
+- `list-activity` có thêm `source` (`mcp` mặc định, `wordpress`, `all`), `since`, `until`.
+- `security-login-history` với `source=events` đọc nhật ký đăng nhập (`since`, `ip`, `user`, `only_failed`); dữ liệu Wordfence vẫn giữ nguyên.
+- `export-audit-log` xuất log dạng JSON.
+- `list-users` liệt kê tài khoản (email che một phần, vai trò, ngày đăng ký, lần đăng nhập cuối, số phiên đang hoạt động; không có hash/token).
+- `read-site-file` đọc chỉ-đọc file ở thư mục gốc (`*.php`, `.htaccess`) và uploads (`.htaccess`, PHP), tối đa 256 KB, kèm SHA-256. Từ chối `wp-config.php`, `.env`, khóa, file SQL và backup; mọi lần đọc đều được ghi log.
+- `list-theme-files`, `read-theme-file`, `search-theme-files` đọc được mọi theme đã cài, kể cả theme không kích hoạt; quyền ghi giữ nguyên.
+- `check-integrity` khi không kết nối được wordpress.org trả `status: unverified` kèm `reason`; slug `wp-mcp-tools` kiểm tra chính plugin bằng `checksums.json` có chữ ký trong bản release chính thức.
+- `scan-suspicious` gom file mới sửa theo thư mục (`detail=true` để xem đủ), phân loại `.htaccess` trong uploads, kiểm tra theme không kích hoạt, và không còn báo nhầm `preg_replace /e`.
+- `file-watch-check` trả size, mtime, SHA-256 từng file (gom theo thư mục).
+
+Cài đặt ở *MCP Tools → Security → Audit trail*: bật/tắt, thời gian giữ (mặc định 90 ngày, tối thiểu 5000 dòng), ghi IP, proxy tin cậy. Filter `wpmcp_audit_config` ghi đè.

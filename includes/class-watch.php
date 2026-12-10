@@ -26,6 +26,12 @@ final class WPMCP_Watch {
 	const LAST     = 'wpmcp_watch_last';  // result of the latest check.
 	const CRON     = 'wpmcp_watch_daily';
 	const MAX      = 60000;
+	const HASH_MAX = 5242880; // Largest file that is hashed (bytes).
+
+	/** @var array<string,string>|null Snapshot taken by the last check(), for the tool output. */
+	private static $last_now = null;
+	/** @var array<string,string>|null Baseline used by the last check(). */
+	private static $last_base = null;
 
 	public static function register(): void {
 		$h = 'WPMCP_Helpers';
@@ -34,7 +40,7 @@ final class WPMCP_Watch {
 			'file-watch-baseline',
 			array(
 				'label'       => 'Set file watch baseline',
-				'description' => 'Remember the current code files (plugins, themes, mu-plugins, PHP in uploads, root PHP and .htaccess) as "normal". Later checks list what changed since. Run it when the site is known to be clean. Replaces any earlier baseline.',
+				'description' => 'Remember the current code files (plugins, themes, mu-plugins, PHP in uploads, root PHP and .htaccess) as "normal": size, modification time and a SHA-256 of each file. Later checks list what changed since. Run it when the site is known to be clean. Replaces any earlier baseline.',
 				'capability'  => 'manage_options',
 				'idempotent'  => true,
 				'callback'    => array( __CLASS__, 'tool_baseline' ),
@@ -45,7 +51,10 @@ final class WPMCP_Watch {
 			'file-watch-check',
 			array(
 				'label'       => 'Check file changes',
-				'description' => 'List code files added, changed or removed since the baseline (size and modification time). Updates installed through WordPress re-baseline by themselves, so what remains was changed some other way. Pair with check-integrity for real checksums.',
+				'description' => 'List code files added, changed or removed since the baseline. Each file comes with size and modification time; added and modified files also with their current SHA-256, modified ones with the baseline SHA-256 too (when the baseline has it). Results are grouped by directory (file_count, mtime_min, mtime_max, sample_files; whole_directory = every file of the folder changed at once, which looks like an update); detail=true returns every file. Reports the baseline time and the check time. Updates installed through WordPress re-baseline by themselves, so what remains was changed some other way. Pair with check-integrity for real checksums.',
+				'properties'  => array(
+					'detail' => $h::s_bool( 'Return every changed file inside each directory group (default false: counts, time range and a few samples).' ),
+				),
 				'capability'  => 'manage_options',
 				'readonly'    => true,
 				'idempotent'  => true,
@@ -132,8 +141,23 @@ final class WPMCP_Watch {
 	/* Snapshot                                                            */
 	/* ------------------------------------------------------------------ */
 
-	/** @return array<string,string> path => "size:mtime" (paths relative to ABSPATH). */
-	public static function snapshot( ?float $budget = 40.0 ): array {
+	/** "size:mtime[:sha256]" -> array( size, mtime, sha256 or '' ). @return array{0:int,1:int,2:string} */
+	public static function parse_sig( string $sig ): array {
+		$p = explode( ':', $sig );
+		return array( (int) ( $p[0] ?? 0 ), (int) ( $p[1] ?? 0 ), (string) ( $p[2] ?? '' ) );
+	}
+
+	/** The part of a signature that decides "changed": size and time (the hash is extra detail). */
+	private static function core_sig( string $sig ): string {
+		$p = self::parse_sig( $sig );
+		return $p[0] . ':' . $p[1];
+	}
+
+	/**
+	 * @param bool $hash Add a SHA-256 to every file up to 5 MB (used for the baseline; best effort within the time budget).
+	 * @return array<string,string> path => "size:mtime" or "size:mtime:sha256" (paths relative to ABSPATH).
+	 */
+	public static function snapshot( ?float $budget = 40.0, bool $hash = false ): array {
 		$deadline = microtime( true ) + (float) $budget;
 		$snap     = array();
 		$tmo      = false;
@@ -169,6 +193,22 @@ final class WPMCP_Watch {
 				$put( $abs . $name );
 			}
 		}
+		if ( $hash ) {
+			$stop = microtime( true ) + max( 10.0, (float) $budget );
+			foreach ( $snap as $rel => $sig ) {
+				if ( microtime( true ) > $stop ) {
+					break;
+				}
+				$full = 0 === strpos( $rel, '/' ) || preg_match( '#^[A-Za-z]:/#', $rel ) ? $rel : $abs . $rel;
+				$size = (int) explode( ':', $sig )[0];
+				if ( $size <= self::HASH_MAX ) {
+					$h = @hash_file( 'sha256', $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+					if ( is_string( $h ) ) {
+						$snap[ $rel ] = $sig . ':' . $h;
+					}
+				}
+			}
+		}
 		return $snap;
 	}
 
@@ -178,7 +218,7 @@ final class WPMCP_Watch {
 		$removed  = array_keys( array_diff_key( $base, $now ) );
 		$modified = array();
 		foreach ( $now as $p => $sig ) {
-			if ( isset( $base[ $p ] ) && $base[ $p ] !== $sig ) {
+			if ( isset( $base[ $p ] ) && self::core_sig( (string) $base[ $p ] ) !== self::core_sig( (string) $sig ) ) {
 				$modified[] = $p;
 			}
 		}
@@ -194,7 +234,7 @@ final class WPMCP_Watch {
 	}
 
 	public static function set_baseline( ?array $snap = null ): int {
-		$snap = $snap ?? self::snapshot();
+		$snap = $snap ?? self::snapshot( 40.0, true );
 		update_option( self::BASE, $snap, false );
 		update_option( self::BASE . '_time', time(), false );
 		delete_option( self::LAST );
@@ -207,7 +247,10 @@ final class WPMCP_Watch {
 		if ( ! is_array( $base ) ) {
 			return null;
 		}
-		$d   = self::diff( $base, self::snapshot() );
+		$now = self::snapshot();
+		$d   = self::diff( $base, $now );
+		self::$last_now  = $now;
+		self::$last_base = $base;
 		$res = array(
 			't'        => time(),
 			'baseline' => self::baseline_time(),
@@ -279,6 +322,61 @@ final class WPMCP_Watch {
 		return array( 'files' => $n, 'baseline' => gmdate( 'c', self::baseline_time() ), 'note' => 'Baseline saved. Run file-watch-check later to see what changed.' );
 	}
 
+	/** SHA-256 of a file (relative to ABSPATH unless absolute), or null when it is missing or too big. */
+	private static function file_sha( string $rel ): ?string {
+		$full = 0 === strpos( $rel, '/' ) || preg_match( '#^[A-Za-z]:/#', $rel ) ? $rel : ABSPATH . $rel;
+		if ( ! is_file( $full ) || (int) @filesize( $full ) > self::HASH_MAX ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return null;
+		}
+		$h = @hash_file( 'sha256', $full ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		return is_string( $h ) ? $h : null;
+	}
+
+	/**
+	 * Changed files with size, time and hashes, grouped by directory.
+	 *
+	 * @param array<string,string>                                $base Baseline.
+	 * @param array<string,string>                                $now  Current snapshot.
+	 * @param array{added:string[],modified:string[],removed:string[]} $d    Diff.
+	 * @return array{added:array,modified:array,removed:array}
+	 */
+	public static function describe( array $base, array $now, array $d, bool $detail ): array {
+		$totals = array();
+		foreach ( array_keys( $now ) as $p ) {
+			$dir            = WPMCP_Integrity::group_dir( $p );
+			$totals[ $dir ] = ( $totals[ $dir ] ?? 0 ) + 1;
+		}
+		$rows = array( 'added' => array(), 'modified' => array(), 'removed' => array() );
+		foreach ( array_slice( $d['added'], 0, 200 ) as $p ) {
+			$c = self::parse_sig( (string) $now[ $p ] );
+			$rows['added'][] = array( 'path' => $p, 'size' => $c[0], 'mtime' => $c[1], 'extra' => array( 'sha256' => self::file_sha( $p ) ) );
+		}
+		foreach ( array_slice( $d['modified'], 0, 200 ) as $p ) {
+			$c = self::parse_sig( (string) $now[ $p ] );
+			$b = self::parse_sig( (string) $base[ $p ] );
+			$rows['modified'][] = array(
+				'path'  => $p,
+				'size'  => $c[0],
+				'mtime' => $c[1],
+				'extra' => array(
+					'sha256'          => self::file_sha( $p ),
+					'baseline_sha256' => '' !== $b[2] ? $b[2] : null,
+					'baseline_size'   => $b[0],
+					'baseline_mtime'  => gmdate( 'c', $b[1] ),
+				),
+			);
+		}
+		foreach ( array_slice( $d['removed'], 0, 200 ) as $p ) {
+			$b = self::parse_sig( (string) $base[ $p ] );
+			$rows['removed'][] = array( 'path' => $p, 'size' => $b[0], 'mtime' => $b[1], 'extra' => array( 'baseline_sha256' => '' !== $b[2] ? $b[2] : null ) );
+		}
+		$out = array();
+		foreach ( $rows as $kind => $list ) {
+			$out[ $kind ] = WPMCP_Integrity::group_files( $list, $totals, $detail );
+		}
+		return $out;
+	}
+
 	public static function tool_check( array $input ) {
 		$res = self::check();
 		if ( null === $res ) {
@@ -286,6 +384,11 @@ final class WPMCP_Watch {
 		}
 		$res['baseline'] = gmdate( 'c', $res['baseline'] );
 		$res['t']        = gmdate( 'c', $res['t'] );
+		if ( is_array( self::$last_now ) && is_array( self::$last_base ) ) {
+			$d = array( 'added' => $res['added'], 'modified' => $res['modified'], 'removed' => $res['removed'] );
+			$res['groups'] = self::describe( self::$last_base, self::$last_now, $d, ! empty( $input['detail'] ) );
+			$res['note']   = 'groups: changed files by directory with size, mtime and SHA-256 (added / modified: current; modified: also baseline_sha256 when the baseline has it). Baseline taken ' . $res['baseline'] . ', checked ' . $res['t'] . ' (UTC).';
+		}
 		return $res;
 	}
 

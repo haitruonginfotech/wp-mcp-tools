@@ -48,7 +48,7 @@ class WPMCP_Theme {
 			'list-theme-files',
 			array(
 				'label'       => 'List theme files',
-				'description' => 'List files in a theme (skips .git, node_modules, vendor). Returns path, size, modified.',
+				'description' => 'List files in any installed theme, active or not (skips .git, node_modules, vendor). Returns path, size, modified, mtime and ctime (ISO 8601 UTC). Read only; writing stays limited to the active theme and its parent.',
 				'properties'  => array(
 					'theme'     => $theme,
 					'dir'       => $h::s_str( 'Sub-directory to list. Default theme root.' ),
@@ -204,9 +204,10 @@ class WPMCP_Theme {
 	/**
 	 * @return array{0:string,1:string}|WP_Error [ slug, absolute base dir without trailing slash ]
 	 */
-	private static function theme_base( array $input ) {
+	private static function theme_base( array $input, bool $read_any = false ) {
 		$slug = sanitize_key( (string) WPMCP_Helpers::arg( $input, 'theme', get_stylesheet() ) );
-		if ( ! in_array( $slug, self::allowed_themes(), true ) ) {
+		// Read-only tools may look at any installed theme (also inactive ones); writes stay on the allowlist.
+		if ( ! $read_any && ! in_array( $slug, self::allowed_themes(), true ) ) {
 			return WPMCP_Helpers::error( 'theme_not_allowed', 'Theme not allowed: ' . $slug . '. Allowed: ' . implode( ', ', self::allowed_themes() ), 403 );
 		}
 		$theme = wp_get_theme( $slug );
@@ -225,8 +226,8 @@ class WPMCP_Theme {
 	 *
 	 * @return array{slug:string,base:string,rel:string,abs:string,exists:bool}|WP_Error
 	 */
-	private static function resolve( array $input, bool $must_exist = true ) {
-		$base = self::theme_base( $input );
+	private static function resolve( array $input, bool $must_exist = true, bool $read_any = false ) {
+		$base = self::theme_base( $input, $read_any );
 		if ( is_wp_error( $base ) ) {
 			return $base;
 		}
@@ -282,7 +283,7 @@ class WPMCP_Theme {
 
 	/** @return array|WP_Error */
 	public static function list_files( array $input ) {
-		$base = self::theme_base( $input );
+		$base = self::theme_base( $input, true );
 		if ( is_wp_error( $base ) ) {
 			return $base;
 		}
@@ -301,7 +302,7 @@ class WPMCP_Theme {
 
 	/** @return array|WP_Error */
 	public static function read_file( array $input ) {
-		$file = self::resolve( $input );
+		$file = self::resolve( $input, true, true );
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
@@ -311,7 +312,7 @@ class WPMCP_Theme {
 
 	/** @return array|WP_Error */
 	public static function search_files( array $input ) {
-		$base = self::theme_base( $input );
+		$base = self::theme_base( $input, true );
 		if ( is_wp_error( $base ) ) {
 			return $base;
 		}

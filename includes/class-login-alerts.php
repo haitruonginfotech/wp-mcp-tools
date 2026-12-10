@@ -244,12 +244,14 @@ final class WPMCP_Login_Alerts {
 			'security-login-history',
 			array(
 				'label'       => 'Sign-in and administrator history',
-				'description' => 'Who signed in as an administrator and from which IP address, and which administrator accounts were created or changed. source "events" = this plugin\'s own log (last 100 events); "wordfence" = Wordfence\'s sign-in history incl. failed attempts (needs Wordfence); default "all". Use it to investigate a security alert. Read-only.',
+				'description' => 'Sign-in history: every successful and failed sign-in (time, account, IP, browser, result) from this plugin\'s audit trail, plus administrator account changes. source "events" = this plugin\'s own log; "wordfence" = Wordfence\'s sign-in history (needs Wordfence); default "all". Filter by user, ip, since / until (ISO 8601, a date, or relative like 24h, 7d), only_failed. Use it to investigate a security alert. Read-only; IP addresses are only shown to administrators.',
 				'properties'  => array(
 					'source'    => array( 'type' => 'string', 'enum' => array( 'all', 'events', 'wordfence' ), 'description' => 'Where to read from. Default all.' ),
 					'user'      => $h::s_str( 'Only this account name.' ),
 					'ip'        => $h::s_str( 'Only this IP address.' ),
-					'only_failed' => $h::s_bool( 'Wordfence only: failed sign-ins only.' ),
+					'only_failed' => $h::s_bool( 'Failed sign-ins only.' ),
+					'since'     => $h::s_str( 'Only events at or after this time: ISO 8601, YYYY-MM-DD, or relative like 24h, 7d.' ),
+					'until'     => $h::s_str( 'Only events at or before this time.' ),
 					'limit'     => $h::s_int( 'Rows per source (1-200). Default 50.', array( 'minimum' => 1, 'maximum' => 200 ) ),
 				),
 				'readonly'    => true,
@@ -265,31 +267,77 @@ final class WPMCP_Login_Alerts {
 		$limit = max( 1, min( 200, (int) WPMCP_Helpers::arg( $input, 'limit', 50 ) ) );
 		$user  = strtolower( trim( (string) ( $input['user'] ?? '' ) ) );
 		$ip    = trim( (string) ( $input['ip'] ?? '' ) );
+		$since = class_exists( 'WPMCP_Audit' ) ? WPMCP_Audit::parse_time( $input['since'] ?? '' ) : null;
+		$until = class_exists( 'WPMCP_Audit' ) ? WPMCP_Audit::parse_time( $input['until'] ?? '' ) : null;
+		$only_failed = ! empty( $input['only_failed'] );
 		$out   = array();
 
 		if ( 'wordfence' !== $src ) {
 			$rows = array();
-			foreach ( self::rows() as $r ) {
-				if ( ( '' !== $user && strtolower( (string) $r['login'] ) !== $user ) || ( '' !== $ip && $r['ip'] !== $ip ) ) {
-					continue;
-				}
-				$rows[] = array(
-					'time'    => gmdate( 'c', (int) $r['t'] ),
-					'event'   => self::LABELS[ $r['type'] ] ?? $r['type'],
-					'account' => $r['login'],
-					'ip'      => $r['ip'],
-					'country' => $r['cc'],
-					'browser' => $r['ua'],
-					'note'    => $r['note'],
+			// Every sign-in and failed sign-in, from the audit trail (all accounts).
+			if ( class_exists( 'WPMCP_Audit' ) ) {
+				$found = WPMCP_Audit::query(
+					array(
+						'cat'         => 'login',
+						'since'       => $since,
+						'until'       => $until,
+						'ip'          => $ip,
+						'user'        => $user,
+						'only_failed' => $only_failed,
+						'limit'       => $limit,
+					)
 				);
-				if ( count( $rows ) >= $limit ) {
-					break;
+				foreach ( $found as $r ) {
+					$failed = 'login_failed' === $r['kind'];
+					$rows[] = array(
+						't'       => (int) $r['t'],
+						'time'    => gmdate( 'c', (int) $r['t'] ),
+						'event'   => $failed ? 'Failed sign-in' : 'Sign-in',
+						'account' => (string) $r['user_login'],
+						'result'  => $failed ? 'failed' : 'ok',
+						'ip'      => (string) $r['ip'],
+						'country' => '',
+						'browser' => (string) $r['ua'],
+						'note'    => (string) $r['detail'],
+					);
 				}
 			}
+			// Administrator account changes (and administrator sign-ins from before the audit trail existed).
+			$audit_since = (int) get_option( 'wpmcp_audit_since', 0 );
+			if ( ! $only_failed ) {
+				foreach ( self::rows() as $r ) {
+					if ( 'login' === $r['type'] && $audit_since && (int) $r['t'] >= $audit_since ) {
+						continue; // Already in the audit trail.
+					}
+					if ( ( '' !== $user && strtolower( (string) $r['login'] ) !== $user ) || ( '' !== $ip && $r['ip'] !== $ip ) ) {
+						continue;
+					}
+					if ( ( $since && (int) $r['t'] < $since ) || ( $until && (int) $r['t'] > $until ) ) {
+						continue;
+					}
+					$rows[] = array(
+						't'       => (int) $r['t'],
+						'time'    => gmdate( 'c', (int) $r['t'] ),
+						'event'   => self::LABELS[ $r['type'] ] ?? $r['type'],
+						'account' => $r['login'],
+						'result'  => 'ok',
+						'ip'      => $r['ip'],
+						'country' => $r['cc'],
+						'browser' => $r['ua'],
+						'note'    => $r['note'],
+					);
+				}
+			}
+			usort( $rows, static function ( $a, $b ) { return $b['t'] <=> $a['t']; } );
+			$rows = array_slice( $rows, 0, $limit );
+			foreach ( $rows as &$row ) {
+				unset( $row['t'] );
+			}
+			unset( $row );
 			$out['events'] = $rows;
 		}
 		if ( 'events' !== $src ) {
-			$out['wordfence'] = self::wordfence_rows( $limit, $user, $ip, ! empty( $input['only_failed'] ) );
+			$out['wordfence'] = self::wordfence_rows( $limit, $user, $ip, $only_failed );
 		}
 		return $out;
 	}

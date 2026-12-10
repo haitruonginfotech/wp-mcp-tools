@@ -104,10 +104,14 @@ class WPMCP_File_Ops {
 	public static function list_rows( string $base, string $sub, string $ext ): array {
 		$rows = array();
 		foreach ( self::walk( $base, $sub, $ext ) as $file ) {
+			$mtime  = (int) filemtime( $file['abs'] );
+			$ctime  = (int) @filectime( $file['abs'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 			$rows[] = array(
 				'path'     => $file['path'],
 				'size'     => filesize( $file['abs'] ),
-				'modified' => gmdate( 'Y-m-d H:i:s', (int) filemtime( $file['abs'] ) ),
+				'modified' => gmdate( 'Y-m-d H:i:s', $mtime ),
+				'mtime'    => gmdate( 'c', $mtime ),
+				'ctime'    => $ctime ? gmdate( 'c', $ctime ) : null,
 			);
 		}
 		return $rows;
@@ -138,6 +142,7 @@ class WPMCP_File_Ops {
 			'lines'      => $total,
 			'hash'       => sha1( $content ),
 			'modified'   => gmdate( 'Y-m-d H:i:s', (int) filemtime( $file['abs'] ) ),
+			'mtime'      => gmdate( 'c', (int) filemtime( $file['abs'] ) ),
 			'start_line' => $start,
 			'end_line'   => $end,
 			'content'    => $partial ? implode( "\n", array_slice( $lines, $start - 1, $end - $start + 1 ) ) : $content,

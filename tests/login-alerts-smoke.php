@@ -25,6 +25,7 @@ function get_bloginfo( $x ) { return 'Site'; }
 function wp_specialchars_decode( $s, $q = 0 ) { return $s; }
 function home_url() { return 'https://s.test'; }
 function wp_mail( $to, $s, $b ) { $GLOBALS['mails'][] = array( $to, $s, $b ); return true; }
+function admin_url( $p = '' ) { return 'http://x/' . $p; }
 function add_action() {}
 function is_admin() { return false; }
 require __DIR__ . '/../includes/class-login-alerts.php';

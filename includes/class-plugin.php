@@ -39,6 +39,8 @@ class WPMCP_Plugin {
 		'WPMCP_Integrity',
 		'WPMCP_Watch',
 		'WPMCP_Login_Alerts',
+		'WPMCP_Audit',
+		'WPMCP_Forensics',
 	);
 
 	public static function init(): void {
@@ -57,6 +59,7 @@ class WPMCP_Plugin {
 		WPMCP_Unlock::init(); // Optional add-on (v0.14.0).
 		WPMCP_Watch::init(); // Optional add-on (v0.15.0).
 		WPMCP_Login_Alerts::init(); // Optional add-on.
+		WPMCP_Audit::init(); // Audit trail (changes from any source, sign-ins).
 		WPMCP_Geo_Edit::init(); // JSON-LD, llms.txt and robots.txt output (set with the geo-edit tools).
 
 		foreach ( self::MODULES as $module ) {

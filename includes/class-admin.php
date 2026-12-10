@@ -435,6 +435,7 @@ class WPMCP_Admin {
 			} elseif ( 'security' === $tab ) {
 				WPMCP_Watch::render_tab();
 				WPMCP_Login_Alerts::render_tab();
+				WPMCP_Audit::render_panel();
 			} elseif ( 'activity' === $tab ) {
 				self::render_activity();
 			} else {
@@ -451,6 +452,7 @@ class WPMCP_Admin {
 			'signedout' => array( 'success', 'The app was signed out. It can connect again after approval.' ),
 			'removed'   => array( 'success', 'The app registration and its tokens were removed.' ),
 			'sec_saved'      => array( 'success', 'Sign-in alert settings saved.' ),
+			'audit_saved'    => array( 'success', 'Audit trail settings saved.' ),
 			'watch_saved'    => array( 'success', 'File watch settings saved.' ),
 			'watch_baseline' => array( 'success', 'Baseline saved. The files as they are now count as normal.' ),
 			'watch_checked'  => array( 'success', 'Check finished.' ),

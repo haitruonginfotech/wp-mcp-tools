@@ -97,6 +97,8 @@ require_once WPMCP_DIR . 'includes/abilities/class-seo-fields.php';
 require_once WPMCP_DIR . 'includes/abilities/class-integrity.php';
 require_once WPMCP_DIR . 'includes/class-watch.php';
 require_once WPMCP_DIR . 'includes/class-login-alerts.php';
+require_once WPMCP_DIR . 'includes/class-audit.php';
+require_once WPMCP_DIR . 'includes/abilities/class-forensics.php';
 require_once WPMCP_DIR . 'includes/class-hit-log.php';
 require_once WPMCP_DIR . 'includes/abilities/class-diagnose.php';
 require_once WPMCP_DIR . 'includes/integrations/class-elementor.php';
