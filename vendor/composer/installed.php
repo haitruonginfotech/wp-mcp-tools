@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'automattic/jetpack-autoloader' => array(
-            'pretty_version' => 'v6.0.2',
-            'version' => '6.0.2.0',
-            'reference' => '18acbf9d5231961f7bcda63b9f12bef42dc4dcd8',
+            'pretty_version' => 'v6.0.4',
+            'version' => '6.0.4.0',
+            'reference' => 'd7ac81dbe5c7ef4ad32fffe32a584d6b111b2440',
             'type' => 'composer-plugin',
             'install_path' => __DIR__ . '/../automattic/jetpack-autoloader',
             'aliases' => array(),
@@ -29,9 +29,9 @@
             'dev_requirement' => false,
         ),
         'wordpress/mcp-adapter' => array(
-            'pretty_version' => 'v0.7.2',
-            'version' => '0.7.2.0',
-            'reference' => '6f10591a6415cc2d29a13f488348ce12b635a685',
+            'pretty_version' => 'v0.7.3',
+            'version' => '0.7.3.0',
+            'reference' => 'c3febf85f0c548a981b3b775c7e23acea9681a2d',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../wordpress/mcp-adapter',
             'aliases' => array(),

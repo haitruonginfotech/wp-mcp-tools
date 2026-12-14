@@ -56,6 +56,14 @@ final class WPMCP_Hit_Log {
 
 	public static function finish(): void {
 		$header = isset( $_SERVER['HTTP_AUTHORIZATION'] ) ? (string) $_SERVER['HTTP_AUTHORIZATION'] : ( isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? (string) $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( '' === $header && function_exists( 'getallheaders' ) ) {
+			foreach ( (array) getallheaders() as $name => $value ) {
+				if ( 'authorization' === strtolower( (string) $name ) ) {
+					$header = (string) $value;
+					break;
+				}
+			}
+		}
 		$auth   = 'none';
 		if ( 0 === stripos( $header, 'bearer ' ) ) {
 			$auth = 'bearer';

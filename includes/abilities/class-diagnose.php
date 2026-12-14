@@ -202,6 +202,22 @@ class WPMCP_Diagnose {
 				} else {
 					$checks[] = self::check( 'mcp_route', 'warn', 'MCP route answered HTTP ' . $r['code'] . ' (expected 401).' );
 				}
+				// Does the Authorization header reach PHP? Apache running PHP as CGI/FastCGI (and some proxies) drop it, so every
+				// Bearer token and Application Password is then treated as "not signed in" and the client loops on the sign-in page.
+				// A fake Bearer token that PHP receives is answered with error="invalid_token"; one that never arrives is not.
+				if ( 401 === $r['code'] && WPMCP_OAuth_Server::enabled() ) {
+					$ah = self::probe( $mcp, 'POST', '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}', array( 'Authorization' => 'Bearer wpmcp-diagnose-probe' ) );
+					if ( 401 === $ah['code'] ) {
+						$checks[] = false !== strpos( (string) ( $ah['headers']['www-authenticate'] ?? '' ), 'invalid_token' )
+							? self::check( 'authorization_header', 'ok', 'The Authorization header reaches PHP.' )
+							: self::check(
+								'authorization_header',
+								'fail',
+								'The web server does not pass the Authorization header to PHP (typical for Apache running PHP as CGI/FastCGI). Sign-in appears to work, but every request with the token is answered 401, so the client keeps asking you to sign in again.',
+								'Apache: add to .htaccess (above the WordPress block): RewriteEngine On / RewriteCond %{HTTP:Authorization} . / RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}] . Or set CGIPassAuth On (Apache 2.4.13+). With plain permalinks WordPress writes no .htaccess, so create it. nginx: fastcgi_param HTTP_AUTHORIZATION $http_authorization;'
+							);
+					}
+				}
 				$server = (string) ( $hdr['server'] ?? '' );
 				if ( ! empty( $hdr['cf-ray'] ) || false !== stripos( $server, 'cloudflare' ) ) {
 					$checks[] = self::check( 'cloudflare', 'info', 'Requests pass through Cloudflare. A Cloudflare WAF / Bot Fight rule may block outside clients even though this loopback works.', 'Security → WAF → Custom rules: Skip for URI paths /wp-json/wp-mcp-tools/, /wpmcp-oauth/, /.well-known/ ; turn off Bot Fight Mode for them.' );
