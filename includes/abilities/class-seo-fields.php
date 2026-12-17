@@ -73,7 +73,7 @@ final class WPMCP_Seo_Fields {
 			'get-seo',
 			array(
 				'label'       => 'Get SEO fields',
-				'description' => 'Read the SEO fields of one post or page from the active SEO plugin (Yoast SEO, Rank Math, SEOPress, All in One SEO) under common names: title, description, focus_keyword, canonical, noindex, nofollow, og_title, og_description, og_image. Also says which plugin is active.',
+				'description' => 'Read the SEO fields of one post or page from the active SEO plugin (Yoast SEO, Rank Math, SEOPress, All in One SEO) under common names: title, description, focus_keyword, canonical, noindex, nofollow, og_title, og_description, og_image. Also says which plugin is active. With Rank Math it adds seo_score: the 0-100 score saved by its editor at the last save (null if none; can be out of date).',
 				'properties'  => array( 'id' => $h::s_int( 'Post ID.' ) ),
 				'required'    => array( 'id' ),
 				'capability'  => 'edit_posts',
@@ -211,11 +211,36 @@ final class WPMCP_Seo_Fields {
 		if ( is_wp_error( $post ) ) {
 			return $post;
 		}
-		return array(
+		$out = array(
 			'id'     => $post->ID,
 			'title'  => $post->post_title,
 			'plugin' => $plugin,
 			'seo'    => self::read( $post->ID, $plugin ),
+		);
+		if ( 'rank-math' === $plugin ) {
+			$out['seo_score'] = self::rank_math_score( $post->ID );
+		}
+		return $out;
+	}
+
+	/**
+	 * Rank Math score as last saved by its editor (post meta rank_math_seo_score, 0-100).
+	 * Rank Math calculates it in the browser, so it is only as fresh as the last save in the editor
+	 * and is empty for posts never saved there. Not computed here.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function rank_math_score( int $post_id ): array {
+		$raw = get_post_meta( $post_id, 'rank_math_seo_score', true );
+		if ( '' === $raw || ! is_numeric( $raw ) ) {
+			return array(
+				'score' => null,
+				'note'  => 'No saved Rank Math score. Rank Math calculates it in the post editor; open and save the post there to get one.',
+			);
+		}
+		return array(
+			'score' => max( 0, min( 100, (int) $raw ) ),
+			'note'  => 'Score from the last save in the Rank Math editor. It can be out of date after changes made through MCP.',
 		);
 	}
 
