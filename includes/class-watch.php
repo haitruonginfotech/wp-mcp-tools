@@ -25,6 +25,9 @@ final class WPMCP_Watch {
 	const BASE     = 'wpmcp_watch_base';  // path => "size:mtime".
 	const LAST     = 'wpmcp_watch_last';  // result of the latest check.
 	const CRON     = 'wpmcp_watch_daily';
+	const AUTO     = 'wpmcp_watch_base_auto'; // Set while the baseline was made by the plugin, not confirmed by a person.
+	const AUTOBASE = 'wpmcp_watch_autobase';
+	const TRACE    = 'wpmcp_trace_ver';       // Plugin version for which the default-on setup has run.
 	const MAX      = 60000;
 	const HASH_MAX = 5242880; // Largest file that is hashed (bytes).
 
@@ -40,7 +43,7 @@ final class WPMCP_Watch {
 			'file-watch-baseline',
 			array(
 				'label'       => 'Set file watch baseline',
-				'description' => 'Remember the current code files (plugins, themes, mu-plugins, PHP in uploads, root PHP and .htaccess) as "normal": size, modification time and a SHA-256 of each file. Later checks list what changed since. Run it when the site is known to be clean. Replaces any earlier baseline.',
+				'description' => 'Remember the current code files (plugins, themes, mu-plugins, PHP in uploads, root PHP and .htaccess) as "normal": size, modification time and a SHA-256 of each file. Later checks list what changed since. Run it when the site is known to be clean. Replaces any earlier baseline and marks it as confirmed (an automatic first baseline is marked "not confirmed clean").',
 				'capability'  => 'manage_options',
 				'idempotent'  => true,
 				'callback'    => array( __CLASS__, 'tool_baseline' ),
@@ -79,6 +82,8 @@ final class WPMCP_Watch {
 		add_action( self::CRON, array( __CLASS__, 'cron' ) );
 		add_action( 'init', array( __CLASS__, 'sync_schedule' ) );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'after_update' ), 20, 0 );
+		add_action( 'init', array( __CLASS__, 'bootstrap' ), 20 );
+		add_action( self::AUTOBASE, array( __CLASS__, 'autobase' ) );
 		if ( is_admin() ) {
 			add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
 			add_action( 'admin_post_wpmcp_watch', array( __CLASS__, 'handle' ) );
@@ -233,12 +238,65 @@ final class WPMCP_Watch {
 		return (int) $b;
 	}
 
-	public static function set_baseline( ?array $snap = null ): int {
+	public static function set_baseline( ?array $snap = null, bool $keep_auto = false ): int {
 		$snap = $snap ?? self::snapshot( 40.0, true );
 		update_option( self::BASE, $snap, false );
 		update_option( self::BASE . '_time', time(), false );
 		delete_option( self::LAST );
+		if ( ! $keep_auto ) {
+			delete_option( self::AUTO ); // A person chose this baseline.
+		}
 		return count( $snap );
+	}
+
+	/**
+	 * The default-on setup, once per plugin version (install or update). A choice the user already made is never
+	 * changed: if the watch was saved before (even switched off), only the missing baseline step is skipped.
+	 */
+	public static function bootstrap(): void {
+		try {
+			$ver = defined( 'WPMCP_VERSION' ) ? (string) WPMCP_VERSION : '0';
+			if ( get_option( self::TRACE, '' ) === $ver ) {
+				return;
+			}
+			update_option( self::TRACE, $ver, true );
+			if ( null === get_option( self::OPT, null ) ) {
+				update_option( self::OPT, array( 'enabled' => 1, 'email' => 0, 'emails' => '' ), false );
+			}
+			self::sync_schedule();
+			if ( self::settings()['enabled'] && ! is_array( get_option( self::BASE, null ) ) && ! wp_next_scheduled( self::AUTOBASE ) ) {
+				wp_schedule_single_event( time() + 30, self::AUTOBASE );
+			}
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+	}
+
+	/** Take the first baseline by itself. It may already contain a change, so it is marked "not confirmed clean". */
+	public static function autobase(): void {
+		try {
+			if ( ! self::settings()['enabled'] || is_array( get_option( self::BASE, null ) ) ) {
+				return;
+			}
+			$n = self::set_baseline( null, true );
+			update_option( self::AUTO, array( 't' => time(), 'version' => defined( 'WPMCP_VERSION' ) ? (string) WPMCP_VERSION : '', 'verified' => false ), false );
+			if ( class_exists( 'WPMCP_Audit' ) ) {
+				WPMCP_Audit::record( 'wp', 'watch_baseline_auto', array( 'object' => 'file-watch', 'detail' => $n . ' files, taken automatically, not confirmed clean' ) );
+			}
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+	}
+
+	/** @return array<string,mixed>|null Set while the baseline is the automatic, unconfirmed one. */
+	public static function auto_info(): ?array {
+		$a = get_option( self::AUTO, null );
+		return is_array( $a ) ? $a : null;
+	}
+
+	public static function baseline_note(): ?string {
+		$a = self::auto_info();
+		return $a ? 'The baseline was created automatically ' . gmdate( 'Y-m-d H:i', (int) ( $a['t'] ?? 0 ) ) . ' UTC and is NOT confirmed clean: files that were already changed or infected then count as normal. Review the files, then run file-watch-baseline (or "Reset baseline") while the site is known to be clean.' : null;
 	}
 
 	/** Compare now with the baseline and store the result. @return array<string,mixed>|null null = no baseline. */
@@ -293,7 +351,7 @@ final class WPMCP_Watch {
 	/** After an update through WordPress: the new files are expected. */
 	public static function after_update(): void {
 		if ( self::settings()['enabled'] && is_array( get_option( self::BASE, null ) ) ) {
-			self::set_baseline();
+			self::set_baseline( null, true ); // Keeps the "not confirmed" mark if it is there.
 		}
 	}
 
@@ -384,6 +442,10 @@ final class WPMCP_Watch {
 		}
 		$res['baseline'] = gmdate( 'c', $res['baseline'] );
 		$res['t']        = gmdate( 'c', $res['t'] );
+		$res['baseline_confirmed_clean'] = null === self::auto_info();
+		if ( null !== self::baseline_note() ) {
+			$res['baseline_note'] = self::baseline_note();
+		}
 		if ( is_array( self::$last_now ) && is_array( self::$last_base ) ) {
 			$d = array( 'added' => $res['added'], 'modified' => $res['modified'], 'removed' => $res['removed'] );
 			$res['groups'] = self::describe( self::$last_base, self::$last_now, $d, ! empty( $input['detail'] ) );
@@ -497,6 +559,23 @@ final class WPMCP_Watch {
 		if ( ! empty( $l['total'] ) ) {
 			$add( 'warning', 'file_changes', (int) $l['total'] . ' code file(s) changed since the file watch baseline.' );
 		}
+		if ( ! is_array( get_option( self::BASE, null ) ) ) {
+			$add( 'info', 'no_baseline', 'The file watch has no baseline yet, so code changes are not detected.' );
+		} elseif ( null !== self::baseline_note() ) {
+			$add( 'info', 'baseline_unconfirmed', 'The file watch baseline was made automatically and is not confirmed clean.' );
+		}
+		$audit = WPMCP_Audit::config();
+		if ( empty( $audit['enabled'] ) ) {
+			$add( 'warning', 'audit_off', 'The audit trail is switched off: changes and sign-ins are not being recorded.' );
+		}
+		$probe = class_exists( 'WPMCP_Site_Probe' ) ? WPMCP_Site_Probe::status() : null;
+		if ( $probe && in_array( $probe['status'], array( 'failed', 'home_down' ), true ) ) {
+			$add( 'error', 'site_probe_failing', 'The sample page check fails: ' . ( '' !== $probe['note'] ? $probe['note'] : $probe['status'] ) );
+		}
+		$ht = class_exists( 'WPMCP_Htaccess_History' ) ? WPMCP_Htaccess_History::status() : null;
+		if ( $ht && ! empty( $ht['last_unknown'] ) ) {
+			$add( 'warning', 'htaccess_changed_unknown', '.htaccess changed in the last 7 days and the author is unknown (not seen by WordPress). See list-htaccess-history.' );
+		}
 		$level = array( 'error' => 0, 'warning' => 1, 'info' => 2 );
 		usort( $issues, static function ( $a, $b ) use ( $level ) { return $level[ $a['level'] ] <=> $level[ $b['level'] ]; } );
 		return array(
@@ -509,7 +588,10 @@ final class WPMCP_Watch {
 			'disk'       => array( 'free_bytes' => $free ? (int) $free : null, 'free_percent' => $pct ),
 			'debug'      => $dbg,
 			'debug_log'  => array( 'exists' => $logsz > 0, 'bytes' => $logsz, 'recent_fatal_errors' => $errors ),
-			'file_watch' => array( 'daily_check' => (bool) $w['enabled'], 'baseline' => self::baseline_time() ? gmdate( 'c', self::baseline_time() ) : null, 'changes_pending' => (int) ( $l['total'] ?? 0 ) ),
+			'file_watch' => array( 'daily_check' => (bool) $w['enabled'], 'baseline' => self::baseline_time() ? gmdate( 'c', self::baseline_time() ) : null, 'baseline_confirmed_clean' => self::baseline_time() ? null === self::auto_info() : null, 'changes_pending' => (int) ( $l['total'] ?? 0 ) ),
+			'htaccess_history' => $ht,
+			'site_probe' => $probe,
+			'logging_since' => WPMCP_Audit::logging_info(),
 			'uptime'     => 'Not measurable from inside the site; use an external monitor.',
 		);
 	}
@@ -550,7 +632,7 @@ final class WPMCP_Watch {
 		exit;
 	}
 
-	public static function render_tab(): void {
+	public static function render_tab( string $part = 'all' ): void {
 		$s    = self::settings();
 		$l    = self::last();
 		$base = self::baseline_time();
@@ -567,6 +649,7 @@ final class WPMCP_Watch {
 			<?php
 		};
 		?>
+		<?php if ( 'tools' !== $part ) : ?>
 		<section class="wpmcp-panel" id="file-watch">
 			<div class="wpmcp-panel__head">
 				<h2>File change watch</h2>
@@ -577,8 +660,8 @@ final class WPMCP_Watch {
 					<input type="hidden" name="action" value="wpmcp_watch">
 					<input type="hidden" name="do" value="save">
 					<?php wp_nonce_field( 'wpmcp_watch' ); ?>
-					<p><label><input type="checkbox" name="enabled" value="1" <?php checked( $s['enabled'] ); ?>> Check once a day (needs WP-Cron or a real cron)</label> <?php echo self::tip( 'WordPress compares your code files with the saved baseline once a day, by itself. It also takes the baseline the first time you turn this on. It needs WP-Cron (visitors to the site trigger it) or a real server cron. Without this, nothing is checked until you press Check now.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></p>
-					<p><label><input type="checkbox" name="email" value="1" <?php checked( $s['email'] ); ?>> Send an email when something changed</label> <?php echo self::tip( 'When the daily check finds a file that was added, changed or removed, a short email lists them. Off by default. It only works together with the daily check. Choose who receives it in the Send to box below.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></p>
+					<p><label class="wpmcp-check"><input type="checkbox" name="enabled" value="1" <?php checked( $s['enabled'] ); ?>> Check once a day (needs WP-Cron or a real cron)</label> <?php echo self::tip( 'WordPress compares your code files with the saved baseline once a day, by itself. It also takes the baseline the first time you turn this on. It needs WP-Cron (visitors to the site trigger it) or a real server cron. Without this, nothing is checked until you press Check now.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></p>
+					<p><label class="wpmcp-check"><input type="checkbox" name="email" value="1" <?php checked( $s['email'] ); ?>> Send an email when something changed</label> <?php echo self::tip( 'When the daily check finds a file that was added, changed or removed, a short email lists them. Off by default. It only works together with the daily check. Choose who receives it in the Send to box below.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></p>
 					<p>
 						<label for="wpmcp-watch-emails"><strong>Send to</strong></label> <?php echo self::tip( 'Who gets the alert email. Separate several addresses with a comma. Leave it empty to use the site admin email. Invalid addresses are dropped when you save.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?><br>
 						<input type="text" id="wpmcp-watch-emails" class="wpmcp-input code" name="emails" value="<?php echo esc_attr( $s['emails'] ); ?>" placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" style="width:100%;max-width:520px">
@@ -587,6 +670,9 @@ final class WPMCP_Watch {
 					<p><button class="wpmcp-btn wpmcp-btn--primary" type="submit">Save</button></p>
 				</form>
 				<p class="wpmcp-muted"><?php echo $base ? esc_html( 'Baseline taken ' . human_time_diff( $base ) . ' ago.' ) : 'No baseline yet. It is taken when you turn the daily check on, or press the button below while the site is clean.'; ?></p>
+				<?php if ( null !== self::baseline_note() ) : ?>
+					<p class="wpmcp-muted"><strong>The baseline was created automatically and is not confirmed clean.</strong> Files that were already changed then count as normal. Press "Reset baseline" while you know the site is clean.</p>
+				<?php endif; ?>
 				<ul class="wpmcp-list">
 					<li><strong>Check now</strong>: compares the files with the saved baseline and shows what was added, changed or removed. Changes nothing.</li>
 					<li><strong><?php echo $base ? 'Reset baseline' : 'Create baseline'; ?></strong>: saves the files as they are now as the "normal" state. Do it when you believe the site is clean.</li>
@@ -614,7 +700,9 @@ final class WPMCP_Watch {
 				<?php endif; ?>
 			</div>
 		</section>
+		<?php endif; ?>
 
+		<?php if ( 'watch' !== $part ) : ?>
 		<section class="wpmcp-panel" id="security-tools">
 			<div class="wpmcp-panel__head">
 				<h2>Checks your AI can run</h2>
@@ -631,6 +719,7 @@ final class WPMCP_Watch {
 				<p class="wpmcp-muted">These are indicators for review, not a replacement for a dedicated security scanner or an external uptime monitor.</p>
 			</div>
 		</section>
+		<?php endif; ?>
 		<?php
 	}
 }

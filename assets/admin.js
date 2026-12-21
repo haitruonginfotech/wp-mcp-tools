@@ -93,4 +93,122 @@
 			filter();
 		});
 	});
+	/* Custom dropdowns: the native <select> stays (form value, change events); a styled list replaces its popup. */
+	(function () {
+		var openDd = null;
+		function closeDd() {
+			if (!openDd) return;
+			openDd.menu.hidden = true;
+			openDd.btn.setAttribute('aria-expanded', 'false');
+			openDd.wrap.classList.remove('is-open');
+			openDd = null;
+		}
+		function build(sel) {
+			if (sel.multiple || sel.size > 1 || sel.dataset.wpmccDd) return;
+			sel.dataset.wpmccDd = '1';
+			var wrap = document.createElement('div');
+			wrap.className = 'wpmcp-dd';
+			sel.parentNode.insertBefore(wrap, sel);
+			wrap.appendChild(sel);
+			sel.classList.add('wpmcp-dd__native');
+			sel.tabIndex = -1;
+			sel.setAttribute('aria-hidden', 'true');
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'wpmcp-dd__btn';
+			btn.setAttribute('aria-haspopup', 'listbox');
+			btn.setAttribute('aria-expanded', 'false');
+			var lab = sel.id ? document.querySelector('label[for="' + sel.id + '"]') : null;
+			if (lab) btn.setAttribute('aria-label', lab.textContent.trim());
+			var txt = document.createElement('span');
+			txt.className = 'wpmcp-dd__text';
+			btn.appendChild(txt);
+			var menu = document.createElement('ul');
+			menu.className = 'wpmcp-dd__menu';
+			menu.setAttribute('role', 'listbox');
+			menu.hidden = true;
+			wrap.appendChild(btn);
+			wrap.appendChild(menu);
+			var items = [], active = -1;
+			Array.prototype.forEach.call(sel.options, function (o, i) {
+				var li = document.createElement('li');
+				li.setAttribute('role', 'option');
+				li.className = 'wpmcp-dd__opt';
+				li.textContent = o.text;
+				if (o.disabled) li.classList.add('is-disabled');
+				li.addEventListener('mousedown', function (e) { e.preventDefault(); });
+				li.addEventListener('click', function () { if (!o.disabled) pick(i); });
+				menu.appendChild(li);
+				items.push(li);
+			});
+			function sync() {
+				txt.textContent = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+				items.forEach(function (li, i) {
+					var on = i === sel.selectedIndex;
+					li.classList.toggle('is-selected', on);
+					li.setAttribute('aria-selected', on ? 'true' : 'false');
+				});
+			}
+			function mark(i) {
+				active = i;
+				items.forEach(function (li, k) { li.classList.toggle('is-active', k === i); });
+				if (items[i] && items[i].scrollIntoView) items[i].scrollIntoView({ block: 'nearest' });
+			}
+			function pick(i) {
+				var changed = sel.selectedIndex !== i;
+				sel.selectedIndex = i;
+				sync();
+				closeDd();
+				btn.focus();
+				if (changed) sel.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+			function place() {
+				var r = btn.getBoundingClientRect();
+				menu.style.minWidth = r.width + 'px';
+				menu.style.left = r.left + 'px';
+				var h = menu.offsetHeight, below = window.innerHeight - r.bottom;
+				if (below < h + 12 && r.top > below) { menu.style.top = Math.max(8, r.top - h - 6) + 'px'; }
+				else { menu.style.top = (r.bottom + 6) + 'px'; }
+			}
+			function open() {
+				if (sel.disabled) return;
+				closeDd();
+				menu.hidden = false;
+				wrap.classList.add('is-open');
+				btn.setAttribute('aria-expanded', 'true');
+				openDd = { wrap: wrap, btn: btn, menu: menu };
+				place();
+				mark(sel.selectedIndex);
+			}
+			function step(d) {
+				var i = active;
+				do { i += d; } while (i >= 0 && i < items.length && sel.options[i].disabled);
+				if (i >= 0 && i < items.length) mark(i);
+			}
+			btn.addEventListener('click', function () { if (openDd && openDd.btn === btn) closeDd(); else open(); });
+			btn.addEventListener('keydown', function (e) {
+				var isOpen = openDd && openDd.btn === btn;
+				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					e.preventDefault();
+					if (!isOpen) open(); else step(e.key === 'ArrowDown' ? 1 : -1);
+				} else if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault();
+					if (!isOpen) open(); else if (active >= 0) pick(active);
+				} else if (e.key === 'Escape' && isOpen) {
+					e.preventDefault();
+					closeDd();
+				} else if (e.key === 'Tab') {
+					closeDd();
+				}
+			});
+			sel.addEventListener('change', sync);
+			sync();
+		}
+		$$('select.wpmcp-input').forEach(build);
+		document.addEventListener('click', function (e) {
+			if (openDd && !openDd.wrap.contains(e.target)) closeDd();
+		});
+		window.addEventListener('resize', closeDd);
+		window.addEventListener('scroll', closeDd, true);
+	})();
 })();

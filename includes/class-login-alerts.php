@@ -403,7 +403,7 @@ final class WPMCP_Login_Alerts {
 			),
 			false
 		);
-		wp_safe_redirect( WPMCP_Admin::url( 'security', array( 'wpmcp_msg' => 'sec_saved' ) ) . '#sign-in-alerts' );
+		wp_safe_redirect( WPMCP_Admin::url( 'security', array( 'wpmcp_msg' => 'sec_saved', 'sec' => 'logs' ) ) . '#sign-in-alerts' );
 		exit;
 	}
 

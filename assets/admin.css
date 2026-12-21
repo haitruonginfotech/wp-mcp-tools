@@ -293,3 +293,47 @@
 .wpmcp-tip:hover::after, .wpmcp-tip:focus::after, .wpmcp-tipwrap[data-tip]:hover::after, .wpmcp-tipwrap[data-tip]:focus-within::after { opacity: 1; visibility: visible; transform: none; }
 @media (prefers-reduced-motion: reduce) { .wpmcp-tip::after, .wpmcp-tipwrap[data-tip]::after { transition: none; } }
 .wpmcp-tipwrap[data-tip]::after { top: auto; bottom: calc(100% + 8px); }
+
+/* Security sub-sections */
+.wpmcp-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.wpmcp-subtab { padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--w-line); color: var(--w-muted) !important; font-weight: 600; text-decoration: none; }
+.wpmcp-subtab:hover { border-color: #b8c0cc; }
+.wpmcp-subtab.is-active { background: var(--w-text, #1d2327); border-color: var(--w-text, #1d2327); color: #fff !important; }
+
+/* Checkboxes and dropdowns */
+.wpmcp input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; width: 20px; height: 20px; min-width: 20px; margin: 0 10px 0 0; padding: 0; border: 1.5px solid var(--w-line-2); border-radius: 6px; background: #fff center / 13px no-repeat; box-shadow: none; vertical-align: middle; cursor: pointer; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.wpmcp input[type="checkbox"]::before { display: none !important; content: none !important; }
+.wpmcp input[type="checkbox"]:hover { border-color: var(--w-accent); }
+.wpmcp input[type="checkbox"]:checked { border-color: var(--w-accent); background-color: var(--w-accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E"); }
+.wpmcp input[type="checkbox"]:focus-visible { outline: none; box-shadow: var(--w-ring); }
+.wpmcp input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+.wpmcp .wpmcp-switch input[type="checkbox"] { width: 100%; height: 100%; min-width: 0; margin: 0; border: 0; border-radius: 0; background: none; opacity: 0; }
+.wpmcp label:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; cursor: pointer; line-height: 1.4; }
+.wpmcp .wpmcp-checks label:has(> input[type="checkbox"]) { display: flex; padding: 6px 10px; border-radius: 8px; }
+.wpmcp .wpmcp-checks label:has(> input[type="checkbox"]):hover { background: var(--w-bg); }
+
+.wpmcp select.wpmcp-input { appearance: none; -webkit-appearance: none; min-width: 150px; width: auto; max-width: 100%; padding: 6px 38px 6px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; transition: border-color .15s ease, box-shadow .15s ease; }
+.wpmcp select.wpmcp-input:hover { border-color: var(--w-accent); }
+.wpmcp-row select.wpmcp-input, .wpmcp-row--select select.wpmcp-input { min-width: 220px; }
+.wpmcp-table select.wpmcp-input { min-width: 130px; min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+
+/* Client chip icons */
+.wpmcp-client__mono.has-icon { background: #fff; border-color: var(--w-line); }
+.wpmcp-client__mono img { display: block; width: 18px; height: 18px; object-fit: contain; }
+.wpmcp-client.is-active .wpmcp-client__mono.has-icon { background: #fff; border-color: var(--w-accent); box-shadow: 0 0 0 2px var(--w-accent-soft); }
+
+/* Custom dropdown (replaces the browser's popup list) */
+.wpmcp-dd { position: relative; display: inline-block; max-width: 100%; }
+.wpmcp-dd__native { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; min-width: 0 !important; opacity: 0; pointer-events: none; }
+.wpmcp-dd__btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 150px; min-height: 38px; padding: 6px 12px 6px 14px; border: 1px solid var(--w-line-2); border-radius: 10px; background: #fff; color: var(--w-ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.wpmcp-dd__btn::after { content: ""; flex: none; width: 16px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E") center / 16px no-repeat; transition: transform .15s ease; }
+.wpmcp-dd__btn:hover { border-color: var(--w-accent); }
+.wpmcp-dd__btn:focus-visible, .wpmcp-dd.is-open .wpmcp-dd__btn { outline: none; border-color: var(--w-accent); box-shadow: var(--w-ring); }
+.wpmcp-dd.is-open .wpmcp-dd__btn::after { transform: rotate(180deg); }
+.wpmcp-dd__menu { position: fixed; z-index: 100000; margin: 0; padding: 6px; max-height: 280px; overflow: auto; list-style: none; border: 1px solid var(--w-line); border-radius: 12px; background: #fff; box-shadow: 0 12px 32px -8px rgba(17, 24, 39, .25), 0 2px 6px rgba(17, 24, 39, .06); }
+.wpmcp-dd__opt { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0; padding: 8px 10px; border-radius: 8px; color: var(--w-text); font-weight: 500; white-space: nowrap; cursor: pointer; }
+.wpmcp-dd__opt.is-active, .wpmcp-dd__opt:hover { background: var(--w-bg); color: var(--w-ink); }
+.wpmcp-dd__opt.is-selected { background: var(--w-accent-soft); color: var(--w-accent-600); font-weight: 700; }
+.wpmcp-dd__opt.is-selected::after { content: ""; flex: none; width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23115e59' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.wpmcp-dd__opt.is-disabled { opacity: .45; cursor: not-allowed; }
+.wpmcp-row--select .wpmcp-dd__btn { min-width: 220px; }

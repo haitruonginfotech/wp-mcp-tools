@@ -41,6 +41,8 @@ class WPMCP_Settings {
 				// Read-only audits (v0.15.0).
 				'seo'         => 1,
 				'security'    => 1,
+				// Putting an earlier .htaccess back (v1.41.0): opt-in.
+				'recovery'    => 0,
 				// Typed SEO field writes (v0.17.0): opt-in.
 				'seo-edit'    => 0,
 				// Structured data, FAQ blocks, llms.txt and AI crawler rules: opt-in.

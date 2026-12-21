@@ -72,6 +72,41 @@ class WPMCP_Admin {
 		wp_enqueue_script( 'wpmcp-admin', WPMCP_URL . 'assets/admin.js', array(), WPMCP_VERSION, true );
 	}
 
+	/**
+	 * Security tab: one sub-section at a time, chosen with ?sec=.
+	 */
+	private static function render_security(): void {
+		$secs = array(
+			'files'    => array( __( 'File change watch', 'wp-mcp-tools' ), static function () { WPMCP_Watch::render_tab( 'watch' ); } ),
+			'recovery' => array( __( 'Site recovery', 'wp-mcp-tools' ), array( 'WPMCP_Htaccess_History', 'render_panel' ), array( 'WPMCP_Site_Probe', 'render_panel' ) ),
+			'logs'     => array(
+				__( 'Alerts and logs', 'wp-mcp-tools' ),
+				array( 'WPMCP_Login_Alerts', 'render_tab' ),
+				array( 'WPMCP_Audit', 'render_panel' ),
+				static function () { WPMCP_Watch::render_tab( 'tools' ); },
+			),
+		);
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$cur = isset( $_GET['sec'] ) ? sanitize_key( wp_unslash( $_GET['sec'] ) ) : 'files';
+		if ( ! isset( $secs[ $cur ] ) ) {
+			$cur = 'files';
+		}
+		echo '<nav class="wpmcp-subtabs" aria-label="' . esc_attr__( 'Security sections', 'wp-mcp-tools' ) . '">';
+		foreach ( $secs as $key => $def ) {
+			printf(
+				'<a class="wpmcp-subtab%s" href="%s"%s>%s</a>',
+				$key === $cur ? ' is-active' : '',
+				esc_url( self::url( 'security', array( 'sec' => $key ) ) ),
+				$key === $cur ? ' aria-current="page"' : '',
+				esc_html( $def[0] )
+			);
+		}
+		echo '</nav>';
+		foreach ( array_slice( $secs[ $cur ], 1 ) as $cb ) {
+			call_user_func( $cb );
+		}
+	}
+
 	public static function url( string $tab = 'connection', array $args = array() ): string {
 		return add_query_arg( array_merge( array( 'page' => self::page_slug( $tab ) ), $args ), admin_url( 'admin.php' ) );
 	}
@@ -433,9 +468,7 @@ class WPMCP_Admin {
 			if ( 'tools' === $tab ) {
 				self::render_tools();
 			} elseif ( 'security' === $tab ) {
-				WPMCP_Watch::render_tab();
-				WPMCP_Login_Alerts::render_tab();
-				WPMCP_Audit::render_panel();
+				self::render_security();
 			} elseif ( 'activity' === $tab ) {
 				self::render_activity();
 			} else {
@@ -453,6 +486,8 @@ class WPMCP_Admin {
 			'removed'   => array( 'success', 'The app registration and its tokens were removed.' ),
 			'sec_saved'      => array( 'success', 'Sign-in alert settings saved.' ),
 			'audit_saved'    => array( 'success', 'Audit trail settings saved.' ),
+			'htaccess_saved' => array( 'success', '.htaccess history settings saved.' ),
+			'probe_saved'    => array( 'success', 'Sample page check settings saved.' ),
 			'watch_saved'    => array( 'success', 'File watch settings saved.' ),
 			'watch_baseline' => array( 'success', 'Baseline saved. The files as they are now count as normal.' ),
 			'watch_checked'  => array( 'success', 'Check finished.' ),
@@ -733,7 +768,7 @@ class WPMCP_Admin {
 			<div class="wpmcp-panel__body">
 				<div class="wpmcp-clients" role="tablist" aria-label="AI clients">
 					<?php $first = true; foreach ( $clients as $key => $client ) : ?>
-						<button type="button" role="tab" aria-selected="<?php echo $first ? 'true' : 'false'; ?>" class="wpmcp-client <?php echo $first ? 'is-active' : ''; ?>" data-client="<?php echo esc_attr( $key ); ?>"><span class="wpmcp-client__mono" aria-hidden="true"><?php echo esc_html( self::initials( $client['label'] ) ); ?></span><?php echo esc_html( $client['label'] ); ?></button>
+						<button type="button" role="tab" aria-selected="<?php echo $first ? 'true' : 'false'; ?>" class="wpmcp-client <?php echo $first ? 'is-active' : ''; ?>" data-client="<?php echo esc_attr( $key ); ?>"><?php $ico = self::client_icon( $client['label'] ); ?><span class="wpmcp-client__mono<?php echo $ico ? ' has-icon' : ''; ?>" aria-hidden="true"><?php echo $ico ? '<img src="' . esc_url( WPMCP_URL . 'assets/clients/' . $ico ) . '" alt="" width="18" height="18" loading="lazy">' : esc_html( self::initials( $client['label'] ) ); ?></span><?php echo esc_html( $client['label'] ); ?></button>
 					<?php $first = false; endforeach; ?>
 				</div>
 				<?php $first = true; foreach ( $clients as $key => $client ) : ?>
@@ -788,6 +823,26 @@ class WPMCP_Admin {
 	private static function render_activity(): void {
 		/* Optional add-on (v0.12.0): remove this method, class-activity.php and its register call. */
 		WPMCP_Activity::render();
+	}
+
+	/** Icon file (assets/clients/) for a client chip, or '' to fall back to the monogram. */
+	private static function client_icon( string $label ): string {
+		$l = strtolower( $label );
+		if ( 0 === strpos( $l, 'claude' ) ) {
+			return 'claude.svg';
+		}
+		$map = array(
+			'cursor'  => 'cursor.svg',
+			'vs code' => 'vscode.svg',
+			'chatgpt' => 'chatgpt.png',
+			'npx'     => 'terminal.svg',
+		);
+		foreach ( $map as $needle => $file ) {
+			if ( false !== strpos( $l, $needle ) ) {
+				return $file;
+			}
+		}
+		return '';
 	}
 
 	/** Two-letter monogram for a client chip ("Claude Desktop" → "CD", "npx mcp-remote" → "NM"). */

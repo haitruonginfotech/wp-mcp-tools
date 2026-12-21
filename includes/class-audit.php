@@ -33,11 +33,26 @@ final class WPMCP_Audit {
 	const CRON       = 'wpmcp_audit_prune';
 	const CATEGORIES = array( 'wp', 'login' );
 
-	/** Options whose changes are worth a row. */
-	const WATCHED_OPTIONS = array( 'siteurl', 'home', 'admin_email', 'users_can_register', 'default_role' );
+	/** Options whose changes are worth a row. The permalink and front-page options are what a broken rewrite starts with. */
+	const WATCHED_OPTIONS = array( 'siteurl', 'home', 'admin_email', 'users_can_register', 'default_role', 'permalink_structure', 'category_base', 'tag_base', 'page_on_front', 'show_on_front' );
+
+	/** Options that belong to "Save Permalinks". */
+	const PERMALINK_OPTIONS = array( 'permalink_structure', 'category_base', 'tag_base' );
+
+	/** When each newer log feature started recording (feature => Unix time). */
+	const OPT_SINCE = 'wpmcp_trace_since';
 
 	/** @var bool|null Table known to exist. */
 	private static $ready = null;
+
+	/** @var bool A "Save Permalinks" request was seen. */
+	private static $perm_saved = false;
+
+	/** @var string[] Permalink options that really changed during this request. */
+	private static $perm_changed = array();
+
+	/** @var int Hard flushes seen in this request (bounded). */
+	private static $flush_n = 0;
 
 	/* ------------------------------------------------------------------ */
 	/* Setup                                                               */
@@ -64,6 +79,9 @@ final class WPMCP_Audit {
 		add_action( 'add_user_role', array( __CLASS__, 'on_add_role' ), 10, 2 );
 		add_action( 'delete_user', array( __CLASS__, 'on_delete_user' ), 10, 3 );
 		add_action( 'updated_option', array( __CLASS__, 'on_option' ), 10, 3 );
+		add_action( 'admin_init', array( __CLASS__, 'on_admin_init' ), 1 );
+		add_filter( 'flush_rewrite_rules_hard', array( __CLASS__, 'on_flush_hard' ), 10, 1 );
+		self::mark_since( 'permalink_audit' );
 
 		// Sign-ins.
 		add_action( 'wp_login', array( __CLASS__, 'on_login' ), 10, 2 );
@@ -559,12 +577,165 @@ final class WPMCP_Audit {
 				if ( ! in_array( $option, self::WATCHED_OPTIONS, true ) || $old === $new ) {
 					return;
 				}
+				if ( in_array( $option, self::PERMALINK_OPTIONS, true ) ) {
+					self::$perm_changed[] = (string) $option;
+				}
 				$show = static function ( $v ) use ( $option ): string {
 					$v = is_scalar( $v ) ? (string) $v : '';
 					return 'admin_email' === $option ? self::mask_email( $v ) : substr( $v, 0, 100 );
 				};
 				self::record( 'wp', 'option_changed', array( 'object' => (string) $option, 'detail' => $show( $old ) . ' -> ' . $show( $new ) ) );
 			}
+		);
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Hooks: permalinks and rewrite rules                                 */
+	/* ------------------------------------------------------------------ */
+
+	/**
+	 * "Save Permalinks" pressed (nonce checked, administrator): remember it and write one row when the request ends,
+	 * also when no value changed. Nothing from the form is stored, only which options really changed.
+	 */
+	public static function on_admin_init(): void {
+		self::safe(
+			static function () {
+				global $pagenow;
+				if ( self::$perm_saved || 'options-permalink.php' !== (string) $pagenow || 'POST' !== strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) { // phpcs:ignore WordPress.Security
+					return;
+				}
+				if ( ! isset( $_POST['permalink_structure'] ) && ! isset( $_POST['category_base'] ) && ! isset( $_POST['tag_base'] ) && ! isset( $_POST['selection'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+					return;
+				}
+				$nonce = isset( $_POST['_wpnonce'] ) ? (string) wp_unslash( $_POST['_wpnonce'] ) : ''; // phpcs:ignore WordPress.Security
+				if ( '' === $nonce || ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, 'update-permalink' ) ) {
+					return;
+				}
+				self::$perm_saved = true;
+				add_action( 'shutdown', array( __CLASS__, 'on_permalinks_shutdown' ), 5 );
+			}
+		);
+	}
+
+	public static function on_permalinks_shutdown(): void {
+		self::safe(
+			static function () {
+				$changed = array_values( array_unique( self::$perm_changed ) );
+				self::record( 'wp', 'permalinks_saved', array( 'object' => 'permalinks', 'detail' => $changed ? 'changed: ' . implode( ', ', $changed ) : 'saved, no value changed' ) );
+			}
+		);
+	}
+
+	/**
+	 * Filter flush_rewrite_rules_hard: a hard flush rewrites .htaccess. Only notes who asked for it (plugin or theme
+	 * folder, function name; no arguments) so that the .htaccess history can say so if the file really changed.
+	 * Always hands the value back untouched.
+	 *
+	 * @param mixed $hard Filter value.
+	 * @return mixed
+	 */
+	public static function on_flush_hard( $hard = true ) {
+		try {
+			if ( $hard && ++self::$flush_n <= 3 && class_exists( 'WPMCP_Htaccess_History' ) ) {
+				WPMCP_Htaccess_History::note_flush( self::caller_source() );
+			}
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+		return $hard;
+	}
+
+	/** "plugin:slug (calls function)", "theme:slug (calls function)", "mu-plugin:file (calls function)", "core:file" or "unknown". */
+	public static function caller_source(): string {
+		$norm   = static function ( string $p ): string {
+			return rtrim( str_replace( '\\', '/', $p ), '/' ) . '/';
+		};
+		$zones  = array();
+		if ( defined( 'WP_PLUGIN_DIR' ) ) {
+			$zones['plugin'] = $norm( WP_PLUGIN_DIR );
+		}
+		if ( defined( 'WPMU_PLUGIN_DIR' ) ) {
+			$zones['mu-plugin'] = $norm( WPMU_PLUGIN_DIR );
+		}
+		if ( function_exists( 'get_theme_root' ) ) {
+			$zones['theme'] = $norm( (string) get_theme_root() );
+		}
+		$own    = defined( 'WPMCP_DIR' ) ? $norm( (string) WPMCP_DIR ) : '';
+		$admin  = '';
+		foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 30 ) as $f ) { // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+			if ( empty( $f['file'] ) ) {
+				continue;
+			}
+			$file = str_replace( '\\', '/', (string) $f['file'] );
+			if ( '' !== $own && 0 === strpos( $file, $own ) ) {
+				continue;
+			}
+			foreach ( $zones as $kind => $dir ) {
+				if ( 0 === strpos( $file, $dir ) ) {
+					$rest = substr( $file, strlen( $dir ) );
+					$name = 'mu-plugin' === $kind ? basename( $rest ) : (string) strtok( $rest, '/' );
+					$fn   = isset( $f['function'] ) ? (string) $f['function'] : '';
+					return $kind . ':' . $name . ( '' !== $fn && ! in_array( $fn, array( 'require', 'require_once', 'include', 'include_once' ), true ) ? ' (calls ' . $fn . ')' : '' );
+				}
+			}
+			if ( '' === $admin && false !== strpos( $file, '/wp-admin/' ) ) {
+				$admin = 'core:' . basename( $file );
+			}
+		}
+		return '' !== $admin ? $admin : 'unknown';
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* When did each part start recording?                                 */
+	/* ------------------------------------------------------------------ */
+
+	/** Remember the first time a feature recorded anything (never overwritten). */
+	public static function mark_since( string $feature ): void {
+		try {
+			$m = get_option( self::OPT_SINCE, array() );
+			$m = is_array( $m ) ? $m : array();
+			if ( empty( $m[ $feature ] ) ) {
+				$m[ $feature ] = time();
+				update_option( self::OPT_SINCE, $m, true );
+			}
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+	}
+
+	/**
+	 * For "no events" versus "was not logging yet": when each recorder started, the oldest row still kept, and the
+	 * recording settings.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function logging_info(): array {
+		$m   = get_option( self::OPT_SINCE, array() );
+		$m   = is_array( $m ) ? $m : array();
+		$iso = static function ( $t ) {
+			return (int) $t > 0 ? gmdate( 'c', (int) $t ) : null;
+		};
+		$cfg    = self::config();
+		$oldest = 0;
+		try {
+			if ( self::ready() ) {
+				global $wpdb;
+				$oldest = (int) $wpdb->get_var( 'SELECT MIN(t) FROM `' . self::table() . '`' ); // phpcs:ignore WordPress.DB
+			}
+		} catch ( \Throwable $e ) {
+			unset( $e );
+		}
+		return array(
+			'audit_trail'         => $iso( get_option( 'wpmcp_audit_since', 0 ) ),
+			'permalink_audit'     => $iso( $m['permalink_audit'] ?? 0 ),
+			'htaccess_history'    => $iso( $m['htaccess_history'] ?? 0 ),
+			'site_probe'          => $iso( $m['site_probe'] ?? 0 ),
+			'file_watch_baseline' => $iso( class_exists( 'WPMCP_Watch' ) && method_exists( 'WPMCP_Watch', 'baseline_time' ) ? WPMCP_Watch::baseline_time() : 0 ),
+			'oldest_event_kept'   => $iso( $oldest ),
+			'retention_days'      => (int) $cfg['retention_days'],
+			'recording'           => (bool) $cfg['enabled'],
+			'record_ip'           => (bool) $cfg['record_ip'],
+			'note'                => 'Nothing is known about a period before the matching date: no rows then means it was not being recorded, not that nothing happened. Older rows can also have been removed (retention_days).',
 		);
 	}
 
@@ -823,7 +994,7 @@ final class WPMCP_Audit {
 			'export-audit-log',
 			array(
 				'label'       => 'Export the audit log',
-				'description' => 'Export the audit trail as JSON: installs, updates, theme switches, plugin and user changes, critical options, sign-ins and failed sign-ins, each with UTC time, user, IP address, object and result. Filter by category (changes = wordpress, logins), since / until (ISO 8601, a date, or relative like 24h, 7d), kind, ip, user. Includes the retention settings. Read only; admins only. Passwords, hashes, tokens and request content are never stored.',
+				'description' => 'Export the audit trail as JSON: installs, updates, theme switches, plugin and user changes, critical options, sign-ins and failed sign-ins, each with UTC time, user, IP address, object and result. Filter by category (changes = wordpress, logins), since / until (ISO 8601, a date, or relative like 24h, 7d), kind, ip, user. Includes the retention settings and logging_since: when each recorder (audit trail, permalink audit, .htaccess history, sample page check, file watch baseline) started and the oldest row kept, so "no events" can be told from "not logging yet". Read only; admins only. Passwords, hashes, tokens and request content are never stored.',
 				'properties'  => array(
 					'category' => $h::s_str( 'changes (wordpress events), logins, or all (default).', array( 'enum' => array( 'all', 'changes', 'logins' ) ) ),
 					'since'    => $h::s_str( 'Only rows at or after this time. ISO 8601, YYYY-MM-DD, or relative: 24h, 7d, 2w.' ),
@@ -878,6 +1049,7 @@ final class WPMCP_Audit {
 				'record_ip'   => (bool) $cfg['record_ip'],
 				'enabled'     => (bool) $cfg['enabled'],
 			),
+			'logging_since' => self::logging_info(),
 			'stored_rows'  => array( 'changes' => $counts['wp'], 'logins' => $counts['login'] ),
 			'count'        => count( $out ),
 			'has_more'     => count( $out ) >= $limit,
@@ -895,7 +1067,7 @@ final class WPMCP_Audit {
 		}
 		check_admin_referer( 'wpmcp_audit' );
 		self::save_config( array_map( 'wp_unslash', $_POST ) ); // phpcs:ignore WordPress.Security
-		wp_safe_redirect( WPMCP_Admin::url( 'security', array( 'wpmcp_msg' => 'audit_saved' ) ) . '#audit-trail' );
+		wp_safe_redirect( WPMCP_Admin::url( 'security', array( 'wpmcp_msg' => 'audit_saved', 'sec' => 'logs' ) ) . '#audit-trail' );
 		exit;
 	}
 
