@@ -229,11 +229,30 @@ final class WPMCP_Seo {
 		if ( 'post' === $post->post_type && ! has_post_thumbnail( $post ) ) {
 			$issues[] = self::issue( 'info', 'no_featured_image', 'No featured image (used for social sharing previews).' );
 		}
+		$rank_math = null;
+		if ( 'rank-math' === self::seo_plugin() ) {
+			if ( '' === trim( (string) get_post_meta( $post->ID, 'rank_math_focus_keyword', true ) ) ) {
+				$issues[] = self::issue( 'info', 'no_focus_keyword', 'No Rank Math focus keyword; most of its content tests need one.' );
+			}
+			$est       = WPMCP_RankMath_Score::estimate_for_post( $post );
+			$saved     = WPMCP_RankMath_Score::saved_score( $post->ID );
+			$rank_math = array(
+				'estimated_score' => $est['estimated_score'],
+				'saved_score'     => $saved['score'],
+				'saved_status'    => $saved['status'],
+				'failing_tests'   => array_column( $est['tests'], 'id' ),
+			);
+			if ( null !== $est['estimated_score'] && $est['estimated_score'] < 60 ) {
+				$issues[] = self::issue( 'warning', 'rank_math_score_low', 'Estimated Rank Math score is ' . $est['estimated_score'] . '/100. Run get-seo for the failing tests.' );
+			} elseif ( null !== $est['estimated_score'] && $est['estimated_score'] < 80 ) {
+				$issues[] = self::issue( 'info', 'rank_math_score_below_good', 'Estimated Rank Math score is ' . $est['estimated_score'] . '/100 (green starts at 81).' );
+			}
+		}
 		$score = 100;
 		foreach ( $issues as $i ) {
 			$score -= 'error' === $i['level'] ? 30 : ( 'warning' === $i['level'] ? 12 : 4 );
 		}
-		return array(
+		$row = array(
 			'id'     => $post->ID,
 			'type'   => $post->post_type,
 			'title'  => $post->post_title,
@@ -242,6 +261,10 @@ final class WPMCP_Seo {
 			'score'  => max( 0, $score ),
 			'issues' => $issues,
 		);
+		if ( null !== $rank_math ) {
+			$row['rank_math'] = $rank_math;
+		}
+		return $row;
 	}
 
 	public static function audit_seo( array $input ) {

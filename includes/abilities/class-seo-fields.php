@@ -73,8 +73,11 @@ final class WPMCP_Seo_Fields {
 			'get-seo',
 			array(
 				'label'       => 'Get SEO fields',
-				'description' => 'Read the SEO fields of one post or page from the active SEO plugin (Yoast SEO, Rank Math, SEOPress, All in One SEO) under common names: title, description, focus_keyword, canonical, noindex, nofollow, og_title, og_description, og_image. Also says which plugin is active. With Rank Math it adds seo_score: the 0-100 score saved by its editor at the last save (null if none; can be out of date).',
-				'properties'  => array( 'id' => $h::s_int( 'Post ID.' ) ),
+				'description' => 'Read the SEO fields of one post or page from the active SEO plugin (Yoast SEO, Rank Math, SEOPress, All in One SEO) under common names: title, description, focus_keyword, canonical, noindex, nofollow, og_title, og_description, og_image. Also says which plugin is active. With Rank Math it also returns: seo_score (the 0-100 number saved by its editor, with status current / stale / unknown / none, because Rank Math calculates it in the browser and it goes out of date after changes made through MCP), seo_score_estimate (the score computed on the server with the same tests and points; estimated_score plus the failing tests, with what to fix; detail=true lists every test), and rank_math (edition Free/PRO, all focus keywords, pillar content, primary category, schema types, Twitter card, advanced robots, Content AI score).',
+				'properties'  => array(
+					'id'     => $h::s_int( 'Post ID.' ),
+					'detail' => $h::s_bool( 'Rank Math only: list every score test, not just the failing ones.' ),
+				),
 				'required'    => array( 'id' ),
 				'capability'  => 'edit_posts',
 				'readonly'    => true,
@@ -218,9 +221,56 @@ final class WPMCP_Seo_Fields {
 			'seo'    => self::read( $post->ID, $plugin ),
 		);
 		if ( 'rank-math' === $plugin ) {
-			$out['seo_score'] = self::rank_math_score( $post->ID );
+			$out['seo_score']          = self::rank_math_score( $post->ID );
+			$out['seo_score_estimate'] = WPMCP_RankMath_Score::estimate_for_post( $post, ! empty( $input['detail'] ) );
+			$out['rank_math']          = self::rank_math_extra( $post );
 		}
 		return $out;
+	}
+
+	/**
+	 * Rank Math fields beyond the common set, read only.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function rank_math_extra( WP_Post $post ): array {
+		$m  = static function ( string $key ) use ( $post ) {
+			$v = get_post_meta( $post->ID, $key, true );
+			return is_string( $v ) ? $v : ( is_scalar( $v ) ? (string) $v : $v );
+		};
+		$kw = array_values( array_filter( array_map( 'trim', explode( ',', (string) $m( 'rank_math_focus_keyword' ) ) ), 'strlen' ) );
+		$schemas = array();
+		foreach ( (array) get_post_meta( $post->ID ) as $k => $v ) {
+			if ( 0 === strpos( (string) $k, 'rank_math_schema_' ) ) {
+				$val = maybe_unserialize( is_array( $v ) ? ( $v[0] ?? '' ) : $v );
+				if ( is_array( $val ) && isset( $val['@type'] ) ) {
+					$schemas[] = (string) $val['@type'];
+				}
+			}
+		}
+		$ai = get_post_meta( $post->ID, 'rank_math_contentai_score', true );
+		$pro = defined( 'RANK_MATH_PRO_VERSION' );
+		return array(
+			'edition'            => $pro ? 'PRO' : 'Free',
+			'version'            => defined( 'RANK_MATH_VERSION' ) ? RANK_MATH_VERSION : null,
+			'pro_version'        => $pro ? RANK_MATH_PRO_VERSION : null,
+			'focus_keywords'     => $kw,
+			'primary_keyword'    => $kw ? $kw[0] : '',
+			'pillar_content'     => 'on' === $m( 'rank_math_pillar_content' ),
+			'primary_category'   => (int) $m( 'rank_math_primary_category' ) ?: null,
+			'breadcrumb_title'   => (string) $m( 'rank_math_breadcrumb_title' ),
+			'schema_types'       => $schemas,
+			'twitter'            => array(
+				'use_facebook' => 'off' !== $m( 'rank_math_twitter_use_facebook' ),
+				'card_type'    => (string) $m( 'rank_math_twitter_card_type' ),
+				'title'        => (string) $m( 'rank_math_twitter_title' ),
+				'description'  => (string) $m( 'rank_math_twitter_description' ),
+				'image'        => (string) $m( 'rank_math_twitter_image' ),
+			),
+			'advanced_robots'    => is_array( $adv = get_post_meta( $post->ID, 'rank_math_advanced_robots', true ) ) ? $adv : array(),
+			'content_ai_score'   => is_array( $ai ) ? $ai : null,
+			'read_only_note'     => 'These extra Rank Math fields are read only. update-seo changes title, description, focus_keyword (comma separated for several), canonical, robots and Facebook fields.',
+		);
 	}
 
 	/**
@@ -231,17 +281,7 @@ final class WPMCP_Seo_Fields {
 	 * @return array<string,mixed>
 	 */
 	private static function rank_math_score( int $post_id ): array {
-		$raw = get_post_meta( $post_id, 'rank_math_seo_score', true );
-		if ( '' === $raw || ! is_numeric( $raw ) ) {
-			return array(
-				'score' => null,
-				'note'  => 'No saved Rank Math score. Rank Math calculates it in the post editor; open and save the post there to get one.',
-			);
-		}
-		return array(
-			'score' => max( 0, min( 100, (int) $raw ) ),
-			'note'  => 'Score from the last save in the Rank Math editor. It can be out of date after changes made through MCP.',
-		);
+		return WPMCP_RankMath_Score::saved_score( $post_id );
 	}
 
 	/* ------------------------------------------------------------------ */

@@ -62,6 +62,7 @@ class WPMCP_Plugin {
 		WPMCP_Watch::init(); // Optional add-on (v0.15.0).
 		WPMCP_Login_Alerts::init(); // Optional add-on.
 		WPMCP_Audit::init(); // Audit trail (changes from any source, sign-ins).
+		WPMCP_RankMath_Score::init(); // Notes when Rank Math saves its score (stale detection).
 		WPMCP_Htaccess_History::init(); // .htaccess versions and change detection.
 		WPMCP_Site_Probe::init(); // Hourly check that sub-pages still load.
 		WPMCP_Geo_Edit::init(); // JSON-LD, llms.txt and robots.txt output (set with the geo-edit tools).
