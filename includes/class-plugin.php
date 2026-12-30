@@ -30,6 +30,7 @@ class WPMCP_Plugin {
 		'WPMCP_Litespeed',
 		'WPMCP_Revslider',
 		'WPMCP_Wordfence',
+		'WPMCP_Easyparcel',
 		'WPMCP_Activity',
 		'WPMCP_Seo',
 		'WPMCP_Seo_Fields',

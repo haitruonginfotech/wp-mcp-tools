@@ -1036,6 +1036,8 @@ class WPMCP_Admin {
 			'litespeed'     => 'dashicons-performance',
 			'revslider'     => 'dashicons-images-alt2',
 			'wordfence'     => 'dashicons-shield',
+			'easyparcel'    => 'dashicons-car',
+			'easyparcel-edit' => 'dashicons-car',
 			'geo-edit'      => 'dashicons-search',
 			'searchconsole' => 'dashicons-chart-line',
 			'code-snippets' => 'dashicons-editor-code',

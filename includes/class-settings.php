@@ -38,6 +38,9 @@ class WPMCP_Settings {
 				'litespeed'     => 0,
 				'revslider'      => 1,
 				'wordfence'      => 1,
+				// EasyParcel shipping (v1.42.0): reading is on; booking a parcel spends money, so it is opt-in.
+				'easyparcel'     => 1,
+				'easyparcel-edit' => 0,
 				// Read-only audits (v0.15.0).
 				'seo'         => 1,
 				'security'    => 1,
