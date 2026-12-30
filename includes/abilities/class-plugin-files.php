@@ -541,7 +541,7 @@ class WPMCP_Plugin_Files {
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
-		$result = WPMCP_File_Ops::commit( $file, (string) file_get_contents( $source ), true, self::STORE, 'plugin', self::MAX_BYTES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$result = WPMCP_File_Ops::commit( $file, (string) WPMCP_File_Ops::read_backup( $source ), true, self::STORE, 'plugin', self::MAX_BYTES );
 		if ( is_array( $result ) ) {
 			$result['restored_from'] = (string) $input['backup'];
 		}

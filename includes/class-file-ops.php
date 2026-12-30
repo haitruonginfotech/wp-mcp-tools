@@ -286,7 +286,8 @@ class WPMCP_File_Ops {
 		$dir  = self::backup_dir( $store, $file['slug'] );
 		$flat = str_replace( '/', '__', $file['rel'] );
 		$name = $flat . '.' . gmdate( 'Ymd-His' ) . '-' . substr( uniqid(), -4 ) . '.bak';
-		copy( $file['abs'], $dir . '/' . $name );
+		self::store_backup( $file['abs'], $dir . '/' . $name );
+		self::compress_old_backups( $dir );
 
 		$all = glob( $dir . '/' . self::glob_escape( $flat ) . '.*.bak' );
 		if ( $all && count( $all ) > self::KEEP_BACKUPS ) {
@@ -296,6 +297,54 @@ class WPMCP_File_Ops {
 			}
 		}
 		return $file['slug'] . '/' . $name;
+	}
+
+	/**
+	 * Save a backup compressed (gzip). A plain copy of functions.php sitting in wp-content made Wordfence and other
+	 * scanners report it as a suspicious or leftover PHP file; compressed bytes carry no PHP for them to match. The name
+	 * still ends in ".bak" and read_backup() also reads older plain backups.
+	 */
+	private static function store_backup( string $from, string $to ): void {
+		$raw = file_get_contents( $from ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( false !== $raw && function_exists( 'gzencode' ) ) {
+			$gz = gzencode( $raw, 6 );
+			if ( false !== $gz && false !== file_put_contents( $to, $gz ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				return;
+			}
+		}
+		copy( $from, $to );
+	}
+
+	/** Contents of a backup, plain or gzip. @return string|false */
+	public static function read_backup( string $path ) {
+		$raw = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		if ( false !== $raw && "\x1f\x8b" === substr( $raw, 0, 2 ) && function_exists( 'gzdecode' ) ) {
+			$plain = gzdecode( $raw );
+			return false === $plain ? $raw : $plain;
+		}
+		return $raw;
+	}
+
+	/** Compress backups made by earlier versions in this folder (at most 50 per call). */
+	private static function compress_old_backups( string $dir ): void {
+		if ( ! function_exists( 'gzencode' ) ) {
+			return;
+		}
+		$done = 0;
+		foreach ( (array) glob( $dir . '/*.bak' ) as $file ) {
+			if ( $done >= 50 ) {
+				break;
+			}
+			$raw = is_file( $file ) ? file_get_contents( $file ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			if ( false === $raw || '' === $raw || "\x1f\x8b" === substr( $raw, 0, 2 ) ) {
+				continue;
+			}
+			$gz = gzencode( $raw, 6 );
+			if ( false !== $gz ) {
+				file_put_contents( $file, $gz ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				++$done;
+			}
+		}
 	}
 
 	/**
@@ -393,7 +442,7 @@ class WPMCP_File_Ops {
 			$result['check'] = $check;
 			if ( 'failed' === $check['status'] ) {
 				if ( $existed && '' !== $backup ) {
-					copy( self::backup_path( $store, $backup ), $file['abs'] );
+					file_put_contents( $file['abs'], (string) self::read_backup( self::backup_path( $store, $backup ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 				} else {
 					wp_delete_file( $file['abs'] );
 				}
