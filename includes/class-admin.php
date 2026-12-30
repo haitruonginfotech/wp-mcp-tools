@@ -1059,6 +1059,15 @@ class WPMCP_Admin {
 		// Elementor's own abilities (served through the bridge), listed after ours.
 		$elementor = WPMCP_Elementor::is_available() ? WPMCP_Elementor::catalog() : array();
 		$counts[ WPMCP_Elementor::GROUP ] = count( $elementor );
+		// The list below the switches shows only the groups that are switched on above.
+		$list_groups = array_filter( $groups, array( 'WPMCP_Settings', 'group_enabled' ), ARRAY_FILTER_USE_KEY );
+		$list_tools  = array_filter(
+			$tools,
+			static function ( $t ) {
+				return WPMCP_Settings::group_enabled( $t['group'] );
+			}
+		);
+		$list_elementor = WPMCP_Settings::group_enabled( WPMCP_Elementor::GROUP ) ? $elementor : array();
 		?>
 		<form method="post" action="options.php" id="wpmcp-settings">
 			<?php settings_fields( 'wpmcp' ); ?>
@@ -1101,8 +1110,8 @@ class WPMCP_Admin {
 		<section class="wpmcp-panel">
 			<div class="wpmcp-panel__head wpmcp-panel__head--row">
 				<div>
-					<h2>Tools <span class="wpmcp-count"><?php echo count( $tools ) + count( $elementor ); ?></span></h2>
-					<p>Every tool this plugin provides. MCP clients see them as <code><?php echo esc_html( WPMCP_NS ); ?>-&lt;tool&gt;</code>.</p>
+					<h2>Tools <span class="wpmcp-count"><?php echo count( $list_tools ) + count( $list_elementor ); ?></span></h2>
+					<p>The tools of the groups that are switched on above. MCP clients see them as <code><?php echo esc_html( WPMCP_NS ); ?>-&lt;tool&gt;</code>.</p>
 				</div>
 				<div class="wpmcp-search">
 					<span class="dashicons dashicons-search" aria-hidden="true"></span>
@@ -1111,7 +1120,7 @@ class WPMCP_Admin {
 			</div>
 			<div class="wpmcp-filter" role="group" aria-label="Filter by group">
 				<button type="button" class="wpmcp-chip is-active" data-group="">All</button>
-				<?php foreach ( $groups as $slug => $group ) : ?>
+				<?php foreach ( $list_groups as $slug => $group ) : ?>
 					<button type="button" class="wpmcp-chip" data-group="<?php echo esc_attr( $slug ); ?>"><?php echo esc_html( $group['label'] ); ?></button>
 				<?php endforeach; ?>
 			</div>
@@ -1119,7 +1128,7 @@ class WPMCP_Admin {
 				<table class="wpmcp-table wpmcp-tools">
 					<thead><tr><th>MCP tool name</th><th>Group</th><th>Description</th></tr></thead>
 					<tbody>
-					<?php foreach ( $tools as $slug => $tool ) : ?>
+					<?php foreach ( $list_tools as $slug => $tool ) : ?>
 						<?php $live = WPMCP_Registry::group_active( $tool['group'] ) && WPMCP_Settings::mcp_enabled(); ?>
 						<tr data-group="<?php echo esc_attr( $tool['group'] ); ?>" class="<?php echo $live ? '' : 'is-off'; ?>">
 							<td><code><?php echo esc_html( WPMCP_NS . '-' . $slug ); ?></code></td>
@@ -1128,7 +1137,7 @@ class WPMCP_Admin {
 						</tr>
 					<?php endforeach; ?>
 					<?php $el_live = WPMCP_Elementor::active(); ?>
-					<?php foreach ( $elementor as $row ) : ?>
+					<?php foreach ( $list_elementor as $row ) : ?>
 						<tr data-group="<?php echo esc_attr( WPMCP_Elementor::GROUP ); ?>" class="<?php echo $el_live ? '' : 'is-off'; ?>">
 							<td><code><?php echo esc_html( $row['name'] ); ?></code><?php echo 'resource' === $row['kind'] ? ' <span class="wpmcp-tag">resource</span>' : ''; ?></td>
 							<td><span class="wpmcp-tag">Elementor</span></td>

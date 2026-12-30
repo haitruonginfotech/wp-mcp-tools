@@ -31,32 +31,32 @@ class WPMCP_Settings {
 				// Fast tree editing of Elementor pages, classic and atomic (v0.18.0).
 				'elementor-edit' => 1,
 				// Page builders that need their plugin / theme active to show as available (v0.20.0, v0.30.0).
-				'beaver-edit'   => 1,
-				'flatsome-edit' => 1,
-				'wpbakery-edit' => 1,
-				// LiteSpeed Cache settings and purge (v0.31.1): opt-in, changes how the whole site is served.
-				'litespeed'     => 0,
-				'revslider'      => 1,
+				'beaver-edit'   => 0,
+				'flatsome-edit' => 0,
+				'wpbakery-edit' => 0,
+				// LiteSpeed Cache settings and purge (v0.31.1). On by default since 1.42.2.
+				'litespeed'     => 1,
+				'revslider'      => 0,
 				'wordfence'      => 1,
-				// EasyParcel shipping (v1.42.0): reading is on; booking a parcel spends money, so it is opt-in.
-				'easyparcel'     => 1,
+				// EasyParcel shipping (v1.42.0): both groups off by default; booking a parcel spends money.
+				'easyparcel'     => 0,
 				'easyparcel-edit' => 0,
 				// Read-only audits (v0.15.0).
 				'seo'         => 1,
 				'security'    => 1,
 				// Putting an earlier .htaccess back (v1.41.0): opt-in.
 				'recovery'    => 0,
-				// Typed SEO field writes (v0.17.0): opt-in.
-				'seo-edit'    => 0,
-				// Structured data, FAQ blocks, llms.txt and AI crawler rules: opt-in.
-				'geo-edit'    => 0,
-				// Google Search Console reports through Site Kit; code snippets (never activated by MCP): both opt-in.
-				'searchconsole' => 0,
+				// Typed SEO field writes (v0.17.0). On by default since 1.42.2.
+				'seo-edit'    => 1,
+				// Structured data, FAQ blocks, llms.txt and AI crawler rules. On by default since 1.42.2.
+				'geo-edit'    => 1,
+				// Google Search Console reports through Site Kit (on since 1.42.2); code snippets (never activated by MCP): opt-in.
+				'searchconsole' => 1,
 				'code-snippets' => 0,
-				// Installing / updating / deleting plugins and themes: opt-in.
-				'manage'      => 0,
-				// Plugin source files: read and write are both opt-in; writes also need a ticked plugin below.
-				'plugin-read'  => 0,
+				// Installing / updating / deleting plugins and themes. On by default since 1.42.2.
+				'manage'      => 1,
+				// Plugin source files: read is on since 1.42.2; write stays opt-in and also needs a ticked plugin below.
+				'plugin-read'  => 1,
 				'plugin-write' => 0,
 			),
 			// Plugin folder slugs whose files may be written through MCP (never WP MCP Tools itself).
