@@ -42,6 +42,15 @@ class WPMCP_Helpers {
 
 	/* ---------------- schema fragments ---------------- */
 
+	/**
+	 * Plugin / theme folder name from user input. Keeps the letter case (sanitize_key() lowercases, which broke themes such
+	 * as "Lureen" on case-sensitive file systems) and drops everything that is not a folder-name character.
+	 */
+	public static function folder_slug( $value ): string {
+		$slug = preg_replace( '/[^A-Za-z0-9_.\-]/', '', (string) $value );
+		return trim( (string) $slug, '.' );
+	}
+
 	public static function s_int( string $desc, array $extra = array() ): array {
 		return array_merge( array( 'type' => 'integer', 'description' => $desc ), $extra );
 	}

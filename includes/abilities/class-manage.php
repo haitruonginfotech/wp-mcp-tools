@@ -254,7 +254,7 @@ class WPMCP_Manage {
 			return $ok;
 		}
 		self::load();
-		$slug = sanitize_key( (string) $input['slug'] );
+		$slug = WPMCP_Helpers::folder_slug( $input['slug'] );
 		if ( '' === $slug ) {
 			return WPMCP_Helpers::error( 'invalid_slug', 'slug is required.' );
 		}
@@ -356,7 +356,7 @@ class WPMCP_Manage {
 	/** @return array|WP_Error */
 	public static function switch_theme( array $input ) {
 		self::load();
-		$slug  = sanitize_key( (string) $input['theme'] );
+		$slug  = WPMCP_Helpers::folder_slug( $input['theme'] );
 		$theme = wp_get_theme( $slug );
 		if ( ! $theme->exists() ) {
 			return WPMCP_Helpers::error( 'theme_not_found', 'Theme not found: ' . $slug, 404 );
@@ -384,7 +384,7 @@ class WPMCP_Manage {
 			return $ok;
 		}
 		self::load();
-		$slug = sanitize_key( (string) $input['slug'] );
+		$slug = WPMCP_Helpers::folder_slug( $input['slug'] );
 		if ( '' === $slug ) {
 			return WPMCP_Helpers::error( 'invalid_slug', 'slug is required.' );
 		}
@@ -422,7 +422,7 @@ class WPMCP_Manage {
 			return $ok;
 		}
 		self::load();
-		$slug  = sanitize_key( (string) $input['theme'] );
+		$slug  = WPMCP_Helpers::folder_slug( $input['theme'] );
 		$theme = wp_get_theme( $slug );
 		if ( ! $theme->exists() ) {
 			return WPMCP_Helpers::error( 'theme_not_found', 'Theme not found: ' . $slug, 404 );

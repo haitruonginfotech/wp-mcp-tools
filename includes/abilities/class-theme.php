@@ -205,7 +205,7 @@ class WPMCP_Theme {
 	 * @return array{0:string,1:string}|WP_Error [ slug, absolute base dir without trailing slash ]
 	 */
 	private static function theme_base( array $input, bool $read_any = false ) {
-		$slug = sanitize_key( (string) WPMCP_Helpers::arg( $input, 'theme', get_stylesheet() ) );
+		$slug = WPMCP_Helpers::folder_slug( WPMCP_Helpers::arg( $input, 'theme', get_stylesheet() ) );
 		// Read-only tools may look at any installed theme (also inactive ones); writes stay on the allowlist.
 		if ( ! $read_any && ! in_array( $slug, self::allowed_themes(), true ) ) {
 			return WPMCP_Helpers::error( 'theme_not_allowed', 'Theme not allowed: ' . $slug . '. Allowed: ' . implode( ', ', self::allowed_themes() ), 403 );
